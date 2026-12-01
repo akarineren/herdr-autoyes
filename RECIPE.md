@@ -1,10 +1,12 @@
 # Auto Yes
 
-A panel that lists your Claude Code and Codex agents (local and on SSH
-machines) with a switch each, and a log of the permission prompts that were
-approved, held or skipped, and in which session. The approving is done by a
-small daemon from the same repository, which presses Enter only on an
-approve-once dialog and leaves anything on its blocklist to you.
+Auto Yes (autoyes) auto-approves Claude Code and Codex permission prompts, so
+a long agent run doesn't wait for you to press Enter hundreds of times. A panel
+lists your agents, local or on remote SSH machines, each with an auto approve
+switch, and a log of every prompt that was approved, held or skipped, and in
+which session. A small daemon from the same repository does the confirming: it
+presses Enter only on an approve-once dialog and leaves anything on its
+blocklist (rm -rf, force push, sudo) for you to answer.
 
 ![Auto Yes](preview.png)
 
