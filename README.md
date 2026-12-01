@@ -1,6 +1,6 @@
 # herdr-autoyes
 
-English | [简体中文](README.zh-CN.md)
+English | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
 Approve Claude Code and Codex permission prompts automatically in
 [Herdr](https://herdr.dev), on your Mac and on every machine Herdr reaches
@@ -14,6 +14,21 @@ plain "approve once" option, and it leaves anything that matches your blocklist
 > This tool answers permission prompts for you. Use it only where you are
 > allowed to: if your organization requires a person to review each action,
 > it is not for you. The blocklist is best effort, not a sandbox.
+
+## Why
+
+Claude Code and Codex can skip prompts on their own (allow rules, auto mode),
+but that is configured per agent, per machine. herdr-autoyes is for when that
+doesn't fit:
+
+- **Long runs.** A multi-hour task can stop hundreds of times on routine
+  prompts (`mkdir`, `npm test`, edits). You want those answered and the risky
+  ones left for you.
+- **Remote machines you don't configure.** The agent runs on a box you only
+  reach over SSH: shared, borrowed or short-lived. Nothing is installed or
+  changed there.
+- **One switch for many agents.** Turn approval on or off per agent, across
+  all your machines, from one panel, with one blocklist.
 
 ## Features
 
