@@ -1,0 +1,166 @@
+// herdr-autoyes panel. The daemon does the work (approves Claude Code and
+// Codex permission prompts through hc, also on other machines); this panel
+// only edits what the daemon reads:
+//   ~/.config/autoyes/config.json  default_on (the global switch), deny, lang
+//   label autoyes=on|off           per terminal, kept only where it differs
+//                                  from the global switch
+// and shows the daemon's heartbeat and log.
+
+import { View, div, svg } from "gpui-kit";
+import { v_flex, h_flex, Switch } from "gpui-base";
+import { exec, hc, home, readTextFile, writeTextFile, terminals, theme, run, checking } from "herdr";
+
+const DIR = `${home()}/.config/autoyes`;
+const CONFIG = `${DIR}/config.json`;
+const APPS = ["claude-code", "codex"]; // what the daemon knows how to approve
+
+const STRINGS = {
+  // col: width of the log's action column, so every entry lines up.
+  en: { col: 54, rules: "Blocklist", global: "All", agents: "Agents", log: "Log", none: "No Claude Code or Codex running", empty: "Nothing yet",
+        approved: "Approved", held: "Held", skipped: "Skipped", error: "Error" },
+  zh: { col: 24, rules: "黑名单", global: "全局", agents: "Agent 终端", log: "记录", none: "没有运行中的 Claude Code / Codex", empty: "暂无",
+        approved: "批准", held: "拦下", skipped: "跳过", error: "错误" },
+  ja: { col: 50, rules: "ブロック", global: "すべて", agents: "エージェント", log: "履歴", none: "Claude Code / Codex は実行されていません", empty: "まだありません",
+        approved: "承認", held: "保留", skipped: "スキップ", error: "エラー" },
+};
+
+// "zh-Hans-JP" -> "zh", "ja_JP.UTF-8" -> "ja", anything unknown -> "en".
+function pick(tag) {
+  const base = String(tag ?? "").toLowerCase().split(/[-_.]/)[0];
+  return STRINGS[base] ? base : "en";
+}
+
+// The first language the person set: macOS's list, else the POSIX locale.
+async function systemLanguage() {
+  const mac = await exec("defaults", ["read", "-g", "AppleLanguages"]).catch(() => null);
+  const first = mac?.code === 0 ? /"?([A-Za-z]{2,3}[-_A-Za-z]*)"?/.exec(mac.stdout.replace(/[()\s,]/g, " ").trim())?.[1] : null;
+  if (first) return first;
+  const env = await exec("sh", ["-c", 'echo "${LC_ALL:-${LC_MESSAGES:-$LANG}}"']).catch(() => null);
+  return env?.stdout.trim() ?? "";
+}
+
+export default class AutoYes extends View {
+  init(_props, cx) {
+    this.cfg = null;
+    this.cfgText = null;
+    this.alive = false;
+    this.log = [];
+    this.system = "en";
+    if (checking()) return;
+    cx.spawn(async (cx) => { this.system = await systemLanguage(); cx.notify(); });
+    cx.timer.every(2000, (cx) => this.refresh(cx));
+    this.refresh(cx);
+  }
+
+  refresh(cx) {
+    cx.spawn(async (cx) => {
+      const [cfgText, state, log] = await Promise.all([
+        readTextFile(CONFIG),
+        readTextFile(`${DIR}/state.json`),
+        readTextFile(`${DIR}/log.jsonl`),
+      ]);
+      this.cfgText = cfgText;
+      this.cfg = parse(cfgText);
+      this.alive = Date.now() - (parse(state)?.ts ?? 0) < 15000;
+      this.log = (log ?? "").trim().split("\n").slice(-40).map(parse).filter(Boolean).reverse()
+        .filter((e) => e.action !== "start" && e.action !== "events");
+      cx.notify();
+    });
+  }
+
+  // Writes against the text we last read, so a concurrent hand edit wins
+  // and we simply pick it up on the next refresh.
+  setConfig(cx, patch) {
+    if (!this.cfg) return;
+    const text = JSON.stringify({ ...this.cfg, ...patch }, null, 2) + "\n";
+    cx.spawn(async (cx) => {
+      try { await writeTextFile(CONFIG, text, this.cfgText); } catch (_) { /* stale: refresh shows truth */ }
+      this.refresh(cx);
+    });
+  }
+
+  // A label only records where a terminal differs from the global switch;
+  // switching it back to the global value removes the label.
+  setTerminal(cx, address, on) {
+    const value = on === Boolean(this.cfg?.default_on) ? "" : on ? "on" : "off";
+    cx.spawn(async (cx) => {
+      await hc(["label", address, `autoyes=${value}`]);
+      cx.notify();
+    });
+  }
+
+  render(cx) {
+    const t = theme();
+    const cfg = this.cfg ?? {};
+    const L = STRINGS[pick(cfg.lang || this.system)];
+    const all = terminals();
+    const claude = all.filter((x) => x.state === "live" && APPS.includes(x.report?.app));
+    const sessionOf = (e) => e.session || all.find((x) => x.address === e.terminal)?.labels?.where || e.terminal || "";
+    // The one switch: Switch gives role, focus and on_change; the track and
+    // the sliding knob are drawn here.
+    const toggle = (id, on, onChange) =>
+      Switch.new(id).checked(on).on_change(onChange).cursor_pointer()
+        .w(30).h(18).flex_none().rounded(9).relative().bg(on ? t.done : t.raised)
+        .child(div().absolute().top(2).left(on ? 14 : 2).size(14).rounded(7).bg(t.foreground)
+          .transition("left", { duration: 140, easing: "ease-out" }));
+
+    const rules = h_flex().id("rules").flex_none().gap(4).items_center().px(6).h(22).rounded(6).cursor_pointer()
+      .text_size(11).text_color(t.muted).hover((s) => s.bg(t.raised).text_color(t.foreground))
+      .on_click(() => exec("open", ["-t", CONFIG]))
+      .child(svg("mods/autoyes/shield.svg").size(13)).child(L.rules);
+
+    // Title row doubles as the global switch; the dot turns red if the daemon is gone.
+    const header = h_flex().gap(8).items_center().pb(2)
+      .child(div().size(6).rounded(3).bg(this.alive ? t.done : t.blocked))
+      .child(div().flex_1().min_w(0).truncate().text_size(14).font_semibold().text_color(t.foreground).child("Auto Yes"))
+      .child(rules)
+      .child(div().flex_none().text_size(11).text_color(t.dim).child(L.global))
+      .child(toggle("global", Boolean(cfg.default_on), (on, cx) => this.setConfig(cx, { default_on: on })));
+
+    const row = (x) => {
+      const mine = x.labels?.autoyes;
+      const on = mine === "on" || (mine !== "off" && cfg.default_on);
+      return v_flex().id(`r-${x.address}`).py(5)
+        .child(h_flex().gap(8).items_center()
+          .child(div().size(6).rounded(3).flex_none().bg(t[x.status] ?? t.dim))
+          .child(h_flex().id(`w-${x.address}`).flex_1().min_w(0).gap(5).items_baseline().cursor_pointer()
+            .on_click(() => run("terminal.show", { terminal: x.address }))
+            .child(div().text_color(t.foreground).truncate().child(x.labels?.where ?? x.address))
+            .child(div().flex_none().text_size(10).text_color(t.dim)
+              .child(x.report?.app === "claude-code" ? x.address : `${x.report?.app} · ${x.address}`)))
+          .child(toggle(`t-${x.address}`, on, (v, cx) => this.setTerminal(cx, x.address, v))))
+        .when(x.status === "blocked", (el) =>
+          el.child(div().pl(14).pt(2).text_size(11).text_color(t.blocked).truncate().child(x.report?.msg ?? "blocked")));
+    };
+
+    const color = { approved: t.done, held: t.blocked, skipped: t.working, error: t.blocked };
+    // Who asked (the session, kept in the log even after the terminal is gone), then what.
+    const entry = (e, i) => h_flex().id(`l-${i}`).gap(8).items_start().py(4).text_size(11)
+      .child(div().flex_none().w(L.col).text_color(color[e.action] ?? t.dim).child(L[e.action] ?? e.action))
+      .child(v_flex().flex_1().min_w(0)
+        .child(h_flex().gap(8).items_center()
+          .child(div().id(`ls-${i}`).flex_1().min_w(0).text_color(t.foreground).truncate().cursor_pointer()
+            .on_click(() => e.terminal && run("terminal.show", { terminal: e.terminal })).child(sessionOf(e)))
+          .child(div().flex_none().text_color(t.dim).child(clock(e.ts))))
+        .child(div().pt(1).text_color(t.muted).truncate().child((e.msg || e.why || "").replace(/^.*?\bapprove /, ""))));
+
+    const section = (title) => div().pt(12).pb(2).text_size(11).text_color(t.dim).child(title);
+
+    return v_flex().id("autoyes").size_full().min_h(0).px(14).py(12).gap(4).bg(t.surface).text_size(12.5)
+      .child(header)
+      .child(v_flex().id("body").flex_1().min_h(0).overflow_y_scrollbar().gap(4)
+        .child(section(`${L.agents} · ${claude.length}`))
+        .children(claude.length ? claude.map(row) : [div().text_color(t.dim).child(L.none)])
+        .child(section(L.log))
+        .children(this.log.length ? this.log.map(entry) : [div().text_color(t.dim).child(L.empty)]));
+  }
+}
+
+function parse(text) {
+  try { return text ? JSON.parse(text) : null; } catch (_) { return null; }
+}
+
+function clock(ms) {
+  const d = new Date(ms);
+  return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
+}

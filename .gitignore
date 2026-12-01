@@ -1,0 +1,4 @@
+# written into mod folders by `herdr-app check`
+mod/jsconfig.json
+mod/*.d.ts
+.DS_Store

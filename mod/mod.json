@@ -1,0 +1,6 @@
+{
+  "place": "right",
+  "size": 260,
+  "title": "Auto Yes",
+  "palette": [{ "title": "Auto Yes", "command": "mod.open", "args": { "name": "autoyes" }, "words": "approve claude permission" }]
+}
