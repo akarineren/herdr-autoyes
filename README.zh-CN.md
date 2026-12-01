@@ -8,6 +8,8 @@
 可以按 agent 单独开启，也可以全部开启。它只会在"仅批准这一次"这个选项上按回车；
 命中黑名单的请求（`rm -rf`、`git push --force`、`sudo` 等）一律留给你自己确认。
 
+<img src="docs/preview.zh-CN.png" alt="Herdr 里的 Auto Yes 面板" width="260">
+
 > [!CAUTION]
 > 这个工具会替你确认权限提示。只在允许这样做的环境里使用：如果你的组织要求每个
 > 操作都由人审核，就不要用它。黑名单只是尽力拦截，不是沙箱。
@@ -63,6 +65,10 @@ cd herdr-autoyes
 
 面板出现在 Herdr 窗口右侧，也可以在命令面板里搜 **Auto Yes** 打开。所有开关默认
 都是**关闭**的。
+
+Auto Yes 也收录在 [herdr.dev/mods](https://herdr.dev/mods)。从那里添加只会复制
+面板，守护进程仍然要靠 `install.sh` 安装。守护进程没运行时，面板会显示红点并给出
+提示。
 
 更新：`git pull && ./install.sh`。卸载：`./install.sh uninstall`，卸载会保留
 `~/.config/autoyes` 里的设置和记录。
@@ -146,7 +152,7 @@ hc label build-box/t7 autoyes=      # 跟随全局开关
 
 ```sh
 cd daemon && go vet ./... && go test ./...
-herdr-app check mod
+herdr-app check mods/autoyes
 ```
 
 ## 许可

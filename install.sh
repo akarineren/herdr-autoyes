@@ -35,7 +35,7 @@ HC="$(command -v hc || echo "$HOME/.local/bin/hc")"
 
 mkdir -p "$(dirname "$BIN")" "$MOD" "$HOME/.config/autoyes" "$(dirname "$PLIST")"
 (cd daemon && go build -trimpath -o "$BIN" .)
-cp mod/main.js mod/mod.json mod/shield.svg "$MOD/"
+cp mods/autoyes/main.js mods/autoyes/mod.json mods/autoyes/shield.svg "$MOD/"
 
 cat >"$PLIST" <<PL
 <?xml version="1.0" encoding="UTF-8"?>

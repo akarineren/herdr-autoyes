@@ -10,6 +10,8 @@
 「今回だけ許可」の選択肢に対してだけです。ブロックリストに一致したリクエスト
 （`rm -rf`、`git push --force`、`sudo` など）は、あなたの判断に任せます。
 
+<img src="docs/preview.ja.png" alt="Herdr の Auto Yes パネル" width="260">
+
 > [!CAUTION]
 > このツールは権限確認にあなたの代わりに応答します。それが許されている環境でのみ
 > 使ってください。組織が操作ごとに人による確認を求めている場合は使わないでください。
@@ -73,6 +75,10 @@ cd herdr-autoyes
 
 パネルは Herdr ウィンドウの右側に表示されます。コマンドパレットで **Auto Yes** を
 選んでも開けます。すべて**オフ**の状態で始まります。
+
+Auto Yes は [herdr.dev/mods](https://herdr.dev/mods) にも掲載されています。そこから
+追加するとパネルだけがコピーされるため、デーモンは `install.sh` でインストールして
+ください。デーモンが動いていない間は、パネルに赤い点と案内が表示されます。
 
 更新は `git pull && ./install.sh`、削除は `./install.sh uninstall` です。削除しても
 `~/.config/autoyes` の設定と履歴は残ります。
@@ -164,7 +170,7 @@ hc label build-box/t7 autoyes=      # 全体のスイッチに従う
 
 ```sh
 cd daemon && go vet ./... && go test ./...
-herdr-app check mod
+herdr-app check mods/autoyes
 ```
 
 ## ライセンス

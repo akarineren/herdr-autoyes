@@ -10,6 +10,8 @@ You switch it on per agent (or for all of them). It presses Enter only on the
 plain "approve once" option, and it leaves anything that matches your blocklist
 (`rm -rf`, `git push --force`, `sudo`, …) for you to answer yourself.
 
+<img src="preview.png" alt="The Auto Yes panel in Herdr" width="260">
+
 > [!CAUTION]
 > This tool answers permission prompts for you. Use it only where you are
 > allowed to: if your organization requires a person to review each action,
@@ -72,25 +74,16 @@ The installer does three things:
 The panel shows up on the right of the Herdr window. You can also open it from
 the command palette as **Auto Yes**. Everything starts **off**.
 
+Auto Yes is also listed at [herdr.dev/mods](https://herdr.dev/mods). Adding it
+from there copies only the panel; the daemon still comes from `install.sh`.
+Until it runs, the panel shows a red dot and says so.
+
 Update with `git pull && ./install.sh`. Remove with `./install.sh uninstall`.
 Uninstalling keeps your settings and log in `~/.config/autoyes`.
 
 ## Usage
 
 ### Panel
-
-```
-● Auto Yes             🛡 Blocklist   All ◯
-Agents · 3
-● api / 1                       t4    ●
-● web / 2             build-box/t7    ◯
-● docs / 1    codex · build-box/t9    ◯
-Log
-Approved  api / 1                 10:42:07
-          Bash: npm test
-Held      web / 2                 10:40:31
-          Bash: git push --force origin main
-```
 
 - **All** is the global switch. When it is on, every agent is approved unless
   its own switch says otherwise.
@@ -196,7 +189,7 @@ built from a real screen in `daemon/dialog_test.go`.
 
 ```sh
 cd daemon && go vet ./... && go test ./...
-herdr-app check mod
+herdr-app check mods/autoyes
 ```
 
 ## License

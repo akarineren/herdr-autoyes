@@ -8,7 +8,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Switch } from "gpui-base";
-import { exec, hc, home, readTextFile, writeTextFile, terminals, theme, run, checking } from "herdr";
+import { exec, hc, home, readTextFile, writeTextFile, terminals, theme, run, checking, props } from "herdr";
 
 const DIR = `${home()}/.config/autoyes`;
 const CONFIG = `${DIR}/config.json`;
@@ -17,11 +17,14 @@ const APPS = ["claude-code", "codex"]; // what the daemon knows how to approve
 const STRINGS = {
   // col: width of the log's action column, so every entry lines up.
   en: { col: 54, rules: "Blocklist", global: "All", agents: "Agents", log: "Log", none: "No Claude Code or Codex running", empty: "Nothing yet",
-        approved: "Approved", held: "Held", skipped: "Skipped", error: "Error" },
+        approved: "Approved", held: "Held", skipped: "Skipped", error: "Error",
+        down: "Daemon not running. Run install.sh from the herdr-autoyes repository." },
   zh: { col: 24, rules: "黑名单", global: "全局", agents: "Agent 终端", log: "记录", none: "没有运行中的 Claude Code / Codex", empty: "暂无",
-        approved: "批准", held: "拦下", skipped: "跳过", error: "错误" },
+        approved: "批准", held: "拦下", skipped: "跳过", error: "错误",
+        down: "守护进程未运行。请在 herdr-autoyes 仓库里运行 install.sh。" },
   ja: { col: 50, rules: "ブロック", global: "すべて", agents: "エージェント", log: "履歴", none: "Claude Code / Codex は実行されていません", empty: "まだありません",
-        approved: "承認", held: "保留", skipped: "スキップ", error: "エラー" },
+        approved: "承認", held: "保留", skipped: "スキップ", error: "エラー",
+        down: "デーモンが動いていません。herdr-autoyes リポジトリの install.sh を実行してください。" },
 };
 
 // "zh-Hans-JP" -> "zh", "ja_JP.UTF-8" -> "ja", anything unknown -> "en".
@@ -43,7 +46,7 @@ export default class AutoYes extends View {
   init(_props, cx) {
     this.cfg = null;
     this.cfgText = null;
-    this.alive = false;
+    this.alive = null; // unknown until the first read
     this.log = [];
     this.system = "en";
     if (checking()) return;
@@ -71,7 +74,7 @@ export default class AutoYes extends View {
   // Writes against the text we last read, so a concurrent hand edit wins
   // and we simply pick it up on the next refresh.
   setConfig(cx, patch) {
-    if (!this.cfg) return;
+    if (!this.cfg || props()?.demo) return;
     const text = JSON.stringify({ ...this.cfg, ...patch }, null, 2) + "\n";
     cx.spawn(async (cx) => {
       try { await writeTextFile(CONFIG, text, this.cfgText); } catch (_) { /* stale: refresh shows truth */ }
@@ -82,6 +85,7 @@ export default class AutoYes extends View {
   // A label only records where a terminal differs from the global switch;
   // switching it back to the global value removes the label.
   setTerminal(cx, address, on) {
+    if (props()?.demo) return;
     const value = on === Boolean(this.cfg?.default_on) ? "" : on ? "on" : "off";
     cx.spawn(async (cx) => {
       await hc(["label", address, `autoyes=${value}`]);
@@ -91,9 +95,9 @@ export default class AutoYes extends View {
 
   render(cx) {
     const t = theme();
-    const cfg = this.cfg ?? {};
-    const L = STRINGS[pick(cfg.lang || this.system)];
-    const all = terminals();
+    const p = props() ?? {};
+    const { cfg, alive, log, all } = p.demo ? demo() : { cfg: this.cfg ?? {}, alive: this.alive, log: this.log, all: terminals() };
+    const L = STRINGS[pick(p.lang || cfg.lang || this.system)];
     const claude = all.filter((x) => x.state === "live" && APPS.includes(x.report?.app));
     const sessionOf = (e) => e.session || all.find((x) => x.address === e.terminal)?.labels?.where || e.terminal || "";
     // The one switch: Switch gives role, focus and on_change; the track and
@@ -111,7 +115,7 @@ export default class AutoYes extends View {
 
     // Title row doubles as the global switch; the dot turns red if the daemon is gone.
     const header = h_flex().gap(8).items_center().pb(2)
-      .child(div().size(6).rounded(3).bg(this.alive ? t.done : t.blocked))
+      .child(div().size(6).rounded(3).bg(alive === false ? t.blocked : t.done))
       .child(div().flex_1().min_w(0).truncate().text_size(14).font_semibold().text_color(t.foreground).child("Auto Yes"))
       .child(rules)
       .child(div().flex_none().text_size(11).text_color(t.dim).child(L.global))
@@ -148,12 +152,37 @@ export default class AutoYes extends View {
 
     return v_flex().id("autoyes").size_full().min_h(0).px(14).py(12).gap(4).bg(t.surface).text_size(12.5)
       .child(header)
+      .when(alive === false, (el) => el.child(div().py(4).text_size(11).text_color(t.blocked).child(L.down)))
       .child(v_flex().id("body").flex_1().min_h(0).overflow_y_scrollbar().gap(4)
         .child(section(`${L.agents} · ${claude.length}`))
         .children(claude.length ? claude.map(row) : [div().text_color(t.dim).child(L.none)])
         .child(section(L.log))
-        .children(this.log.length ? this.log.map(entry) : [div().text_color(t.dim).child(L.empty)]));
+        .children(log.length ? log.map(entry) : [div().text_color(t.dim).child(L.empty)]));
   }
+}
+
+// Made-up data for screenshots: open the panel with props { demo: true, lang }.
+function demo() {
+  const at = (h, m, s) => new Date(2026, 0, 1, h, m, s).getTime();
+  const agent = (address, where, status, app, extra = {}) =>
+    ({ address, state: "live", status, labels: { where, ...extra.labels }, report: { app, msg: extra.msg } });
+  return {
+    cfg: { default_on: false },
+    alive: true,
+    all: [
+      agent("t4", "api / 1", "working", "claude-code", { labels: { autoyes: "on" } }),
+      agent("build-box/t7", "web / 2", "blocked", "claude-code", { msg: "approve Bash: git push --force origin main" }),
+      agent("build-box/t9", "docs / 1", "idle", "codex", { labels: { autoyes: "on" } }),
+      agent("t12", "mobile / 1", "done", "claude-code"),
+    ],
+    log: [
+      { action: "held", terminal: "build-box/t7", session: "web / 2", ts: at(10, 42, 7), msg: "approve Bash: git push --force origin main" },
+      { action: "approved", terminal: "t4", session: "api / 1", ts: at(10, 41, 52), msg: "approve Edit: src/server.ts" },
+      { action: "approved", terminal: "build-box/t9", session: "docs / 1", ts: at(10, 40, 18), msg: "npm run build" },
+      { action: "approved", terminal: "t4", session: "api / 1", ts: at(10, 39, 3), msg: "approve Bash: npm test" },
+      { action: "skipped", terminal: "t12", session: "mobile / 1", ts: at(10, 35, 44), msg: "trust this folder" },
+    ],
+  };
 }
 
 function parse(text) {
