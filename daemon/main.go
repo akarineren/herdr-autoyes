@@ -8,7 +8,7 @@
 //  1. the agent reports blocked/permission, and the terminal is enabled
 //  2. the bottom of the screen is an approve-once dialog with option 1 selected
 //  3. the dialog (and the status message) pass the deny rules
-//  4. after a quiet moment the same prompt and the same dialog are still there
+//  4. two reads `poll` apart show the same dialog for the same prompt
 //  5. Enter
 package main
 
@@ -28,9 +28,9 @@ import (
 
 const (
 	tick     = 5 * time.Second
-	quiet    = 3 * time.Second  // the dialog must stand still this long before Enter
-	patience = 15 * time.Second // no recognizable dialog for this long: leave it to you
-	hcLimit  = 15 * time.Second // per hc call; an unreachable machine must not hang us
+	poll     = 250 * time.Millisecond // a dialog must read the same twice this far apart
+	patience = 15 * time.Second       // no recognizable dialog for this long: leave it to you
+	hcLimit  = 15 * time.Second       // per hc call; an unreachable machine must not hang us
 )
 
 type listed struct {
@@ -54,20 +54,14 @@ type terminal struct {
 // ("project / 1"), kept so the log still says who asked after it is gone.
 type where struct{ addr, session string }
 
-type pending struct {
-	ms    int64
-	since time.Time
-}
-
 type daemon struct {
 	hc  string
 	dir string
 
-	mu      sync.Mutex
-	busy    map[string]bool    // address -> being handled
-	done    map[string]int64   // address -> status_ms already settled
-	waiting map[string]pending // address -> prompt without a recognizable dialog yet
-	cfgErr  string             // last config error logged, to log each once
+	mu     sync.Mutex
+	busy   map[string]bool  // address -> being handled
+	done   map[string]int64 // address -> status_ms already settled
+	cfgErr string           // last config error logged, to log each once
 }
 
 func main() {
@@ -77,7 +71,7 @@ func main() {
 	flag.Parse()
 
 	d := &daemon{hc: findHC(*hcPath, home), dir: *dir,
-		busy: map[string]bool{}, done: map[string]int64{}, waiting: map[string]pending{}}
+		busy: map[string]bool{}, done: map[string]int64{}}
 	if err := os.MkdirAll(d.dir, 0o755); err != nil {
 		fmt.Fprintln(os.Stderr, "autoyes:", err)
 		os.Exit(1)
@@ -156,36 +150,50 @@ func (d *daemon) scan() {
 	}
 }
 
+// handle watches one prompt until its dialog reads the same twice in a row,
+// then holds or answers it. A prompt that is answered or replaced meanwhile is
+// dropped: the next scan judges what is there now.
 func (d *daemon) handle(addr string, cfg config) {
 	t, rule, ok := d.prompt(addr)
 	if !ok || !enabled(cfg, t.Labels) || d.settled(addr, t.StatusMs) {
 		return
 	}
 	at := where{addr, t.Labels["where"]}
-	dlg := d.dialog(addr, rule)
-	if dlg == "" {
-		d.notYet(at, t.StatusMs, t.Status.Msg) // not painted yet, or not an approve-once dialog
-		return
+	last := ""
+	for start := time.Now(); time.Since(start) < patience; time.Sleep(poll) {
+		if !d.still(addr, t.StatusMs) {
+			return
+		}
+		dlg := d.dialog(addr, rule)
+		if dlg != "" && dlg == last {
+			d.answer(at, cfg, t.Status.Msg, dlg, t.StatusMs)
+			return
+		}
+		last = dlg
 	}
-	what := summary(t.Status.Msg, dlg)
-	if r := deniedBy(cfg, dlg, t.Status.Msg); r != "" {
-		d.settle(addr, t.StatusMs)
+	d.settle(addr, t.StatusMs)
+	d.log("skipped", at, t.Status.Msg, "no approve-once dialog with option 1 selected")
+}
+
+// answer holds a dialog the deny rules match, and presses Enter on any other.
+func (d *daemon) answer(at where, cfg config, msg, dlg string, ms int64) {
+	d.settle(at.addr, ms)
+	what := summary(msg, dlg)
+	if r := deniedBy(cfg, dlg, msg); r != "" {
 		d.log("held", at, what, r)
 		return
 	}
-	// hc presses keys only after its own quiet period; standing still first
-	// means that wait is over at once, and Enter lands on the dialog we judged.
-	time.Sleep(quiet)
-	again, _, ok := d.prompt(addr)
-	if !ok || again.StatusMs != t.StatusMs || d.dialog(addr, rule) != dlg {
-		return // it moved: the next scan judges what is there now
-	}
-	if _, err := d.hcText("keys", addr, "enter"); err != nil {
+	if _, err := d.hcText("keys", at.addr, "enter"); err != nil {
 		d.log("error", at, what, "hc keys: "+err.Error())
 		return
 	}
-	d.settle(addr, t.StatusMs)
 	d.log("approved", at, what, "")
+}
+
+// still is whether the terminal shows the same permission prompt.
+func (d *daemon) still(addr string, ms int64) bool {
+	t, _, ok := d.prompt(addr)
+	return ok && t.StatusMs == ms
 }
 
 // prompt is the terminal when it is a supported agent blocked on a permission.
@@ -233,24 +241,7 @@ func (d *daemon) settled(addr string, ms int64) bool {
 func (d *daemon) settle(addr string, ms int64) {
 	d.mu.Lock()
 	d.done[addr] = ms
-	delete(d.waiting, addr)
 	d.mu.Unlock()
-}
-
-// notYet gives a prompt `patience` to show a recognizable dialog, then
-// leaves it to the human.
-func (d *daemon) notYet(at where, ms int64, msg string) {
-	d.mu.Lock()
-	p, ok := d.waiting[at.addr]
-	if !ok || p.ms != ms {
-		p = pending{ms, time.Now()}
-		d.waiting[at.addr] = p
-	}
-	d.mu.Unlock()
-	if time.Since(p.since) > patience {
-		d.settle(at.addr, ms)
-		d.log("skipped", at, msg, "no approve-once dialog with option 1 selected")
-	}
 }
 
 // --- hc --------------------------------------------------------------------

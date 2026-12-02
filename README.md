@@ -43,9 +43,10 @@ doesn't fit:
   it. Each choice is stored as a label on the terminal, on its own machine.
 - **Blocklist.** Case-insensitive regular expressions. A match is held for you.
 - **Screen-checked.** It presses Enter only when the bottom of the screen is an
-  approve-once dialog with option 1 selected, and only after that dialog has
-  stood still for 3 seconds. Folder-trust prompts, "Yes, and don't ask again"
-  and anything it does not recognize are left alone.
+  approve-once dialog with option 1 selected, and two reads 250 ms apart show
+  the same dialog: about half a second after the prompt appears. Folder-trust
+  prompts, "Yes, and don't ask again" and anything it does not recognize are
+  left alone.
 - **Panel and log.** A Herdr panel shows every agent with its switch and a log
   of what was approved, held or skipped, and for which session. The panel is
   in English, Simplified Chinese and Japanese.
@@ -144,7 +145,7 @@ your Mac                                          any machine (local or SSH)
 │ 3. dialog at the bottom, with │ ◀──────────── │                          │
 │    option 1 = approve once?   │               │                          │
 │ 4. blocklist                  │               │                          │
-│ 5. unchanged after 3 s?       │  hc keys      │                          │
+│ 5. same again 250 ms later?   │  hc keys      │                          │
 │ 6. Enter                      │ ────────────▶ │                          │
 └───────────────────────────────┘               └──────────────────────────┘
           ▲ reads config, writes log
@@ -183,7 +184,8 @@ built from a real screen in `daemon/dialog_test.go`.
 - The blocklist sees only the text the dialog shows. It does not inspect a
   command hidden inside a script that the agent runs.
 - If you answer a prompt yourself at the moment the daemon acts, Enter can
-  reach the next prompt. The 3-second check makes this unlikely, not impossible.
+  reach the next prompt. The daemon checks the prompt again right before
+  Enter, which makes this unlikely, not impossible.
 
 ## Development
 
