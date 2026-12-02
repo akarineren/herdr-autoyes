@@ -31,6 +31,7 @@ const (
 	poll     = 250 * time.Millisecond // a dialog must read the same twice this far apart
 	patience = 15 * time.Second       // no recognizable dialog for this long: leave it to you
 	hcLimit  = 15 * time.Second       // per hc call; an unreachable machine must not hang us
+	keyLimit = 5 * time.Second        // a key press takes ~0.1 s; past this, retry on the next scan
 )
 
 type listed struct {
@@ -176,17 +177,20 @@ func (d *daemon) handle(addr string, cfg config) {
 }
 
 // answer holds a dialog the deny rules match, and presses Enter on any other.
+// A failed press leaves the prompt unsettled: the next scan finds it again only
+// if the same prompt and dialog are still there, and tries once more.
 func (d *daemon) answer(at where, cfg config, msg, dlg string, ms int64) {
-	d.settle(at.addr, ms)
 	what := summary(msg, dlg)
 	if r := deniedBy(cfg, dlg, msg); r != "" {
+		d.settle(at.addr, ms)
 		d.log("held", at, what, r)
 		return
 	}
-	if _, err := d.hcText("keys", at.addr, "enter"); err != nil {
-		d.log("error", at, what, "hc keys: "+err.Error())
+	if _, err := d.hcRun(keyLimit, "keys", at.addr, "enter"); err != nil {
+		d.log("error", at, what, "hc keys: "+err.Error()+" (will retry)")
 		return
 	}
+	d.settle(at.addr, ms)
 	d.log("approved", at, what, "")
 }
 
@@ -247,7 +251,11 @@ func (d *daemon) settle(addr string, ms int64) {
 // --- hc --------------------------------------------------------------------
 
 func (d *daemon) hcText(args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), hcLimit)
+	return d.hcRun(hcLimit, args...)
+}
+
+func (d *daemon) hcRun(limit time.Duration, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, d.hc, args...).Output()
 	var ee *exec.ExitError
