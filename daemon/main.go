@@ -194,7 +194,7 @@ func (d *daemon) answer(at where, cfg config, msg, dlg string, ms int64) {
 	}
 	why := ""
 	if waited := time.Since(start); waited > 2*time.Second {
-		why = fmt.Sprintf("hc held Enter %.0fs while someone typed there", waited.Seconds())
+		why = fmt.Sprintf("hc held Enter %.0fs: keyboard or mouse input reached that terminal", waited.Seconds())
 	}
 	d.log("approved", at, what, why)
 }

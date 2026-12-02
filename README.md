@@ -186,8 +186,8 @@ built from a real screen in `daemon/dialog_test.go`.
 - If you answer a prompt yourself at the moment the daemon acts, Enter can
   reach the next prompt. The daemon checks the prompt again right before
   Enter, which makes this unlikely, not impossible.
-- While you type in an agent's terminal, herdr-core holds the daemon's Enter
-  until you stop, up to 60 seconds (`draft_wait` in herdr-core's
+- While you type in an agent's terminal, or move or scroll the mouse over it,
+  herdr-core holds the daemon's Enter until it has been quiet, up to 60 seconds (`draft_wait` in herdr-core's
   `config.toml` on that machine). The daemon presses Enter once and never
   retries, because a held key is delivered even if `hc keys` is stopped.
 
