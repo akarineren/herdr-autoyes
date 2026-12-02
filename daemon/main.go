@@ -31,7 +31,7 @@ const (
 	poll     = 250 * time.Millisecond // a dialog must read the same twice this far apart
 	patience = 15 * time.Second       // no recognizable dialog for this long: leave it to you
 	hcLimit  = 15 * time.Second       // per hc call; an unreachable machine must not hang us
-	keyLimit = 5 * time.Second        // a key press takes ~0.1 s; past this, retry on the next scan
+	keyLimit = 90 * time.Second       // hc holds keys while a person types (draft_wait, 60 s by default)
 )
 
 type listed struct {
@@ -177,21 +177,26 @@ func (d *daemon) handle(addr string, cfg config) {
 }
 
 // answer holds a dialog the deny rules match, and presses Enter on any other.
-// A failed press leaves the prompt unsettled: the next scan finds it again only
-// if the same prompt and dialog are still there, and tries once more.
+// Enter is pressed once and never again: hc queues a key while the person is
+// typing in that terminal and delivers it later even if `hc keys` is killed,
+// so a retry would press a second Enter on whatever comes next.
 func (d *daemon) answer(at where, cfg config, msg, dlg string, ms int64) {
+	d.settle(at.addr, ms)
 	what := summary(msg, dlg)
 	if r := deniedBy(cfg, dlg, msg); r != "" {
-		d.settle(at.addr, ms)
 		d.log("held", at, what, r)
 		return
 	}
+	start := time.Now()
 	if _, err := d.hcRun(keyLimit, "keys", at.addr, "enter"); err != nil {
-		d.log("error", at, what, "hc keys: "+err.Error()+" (will retry)")
+		d.log("error", at, what, "hc keys: "+err.Error()+"; Enter may still arrive")
 		return
 	}
-	d.settle(at.addr, ms)
-	d.log("approved", at, what, "")
+	why := ""
+	if waited := time.Since(start); waited > 2*time.Second {
+		why = fmt.Sprintf("hc held Enter %.0fs while someone typed there", waited.Seconds())
+	}
+	d.log("approved", at, what, why)
 }
 
 // still is whether the terminal shows the same permission prompt.
