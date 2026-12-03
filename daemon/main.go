@@ -22,6 +22,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -188,15 +189,70 @@ func (d *daemon) answer(at where, cfg config, msg, dlg string, ms int64) {
 		return
 	}
 	start := time.Now()
-	if _, err := d.hcRun(keyLimit, "keys", at.addr, "enter"); err != nil {
-		d.log("error", at, what, "hc keys: "+err.Error()+"; Enter may still arrive")
+	stop := make(chan struct{})
+	seen := make(chan string, 1)
+	go d.watchHold(at.addr, stop, seen)
+	_, err := d.hcRun(keyLimit, "keys", at.addr, "enter")
+	close(stop)
+	held := <-seen
+	if err != nil {
+		d.log("error", at, what, "hc keys: "+err.Error()+"; Enter may still arrive"+held)
 		return
 	}
 	why := ""
 	if waited := time.Since(start); waited > 2*time.Second {
-		why = fmt.Sprintf("hc held Enter %.0fs: keyboard or mouse input reached that terminal", waited.Seconds())
+		why = fmt.Sprintf("hc held Enter %.0fs%s", waited.Seconds(), held)
 	}
 	d.log("approved", at, what, why)
+}
+
+// watchHold explains a long hold for the log: while hc keeps Enter back, it
+// reads the screen every second and reports how often it changed, and the
+// first line that did. A still screen points at input, a moving one at output.
+func (d *daemon) watchHold(addr string, stop <-chan struct{}, seen chan<- string) {
+	select {
+	case <-stop:
+		seen <- ""
+		return
+	case <-time.After(2 * time.Second):
+	}
+	prev, _ := d.hcText("read", addr)
+	reads, changes, first := 0, 0, ""
+	for {
+		select {
+		case <-stop:
+			seen <- fmt.Sprintf("; screen changed %d of %d reads%s", changes, reads, first)
+			return
+		case <-time.After(time.Second):
+		}
+		cur, err := d.hcText("read", addr)
+		if err != nil {
+			continue
+		}
+		reads++
+		if cur != prev {
+			changes++
+			if first == "" {
+				first = ", first at: " + firstDiff(prev, cur)
+			}
+		}
+		prev = cur
+	}
+}
+
+// firstDiff is the first line of b that differs from a, trimmed for the log.
+func firstDiff(a, b string) string {
+	al, bl := strings.Split(a, "\n"), strings.Split(b, "\n")
+	for i, l := range bl {
+		if i >= len(al) || al[i] != l {
+			l = strings.TrimSpace(l)
+			if r := []rune(l); len(r) > 80 {
+				l = string(r[:80])
+			}
+			return fmt.Sprintf("%q", l)
+		}
+	}
+	return `""`
 }
 
 // still is whether the terminal shows the same permission prompt.
