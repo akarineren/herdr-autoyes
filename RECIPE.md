@@ -65,8 +65,10 @@ blocklist (rm -rf, force push, sudo) for you to answer.
   With no docked block it stays open as an overlay, and its close button
   closes it.
 - **Bar button:** with props `{ "button": true }` the mod draws only a 26px
-  button (`mods/autoyes/panel.svg`, 15px, `dim`, `hover` background, tooltip
-  "Auto Yes") centered in a `chrome` block with a bottom `border`, matching the
+  button (the shield, 15px, tooltip "Auto Yes"; `selected` background and
+  `foreground` while the panel shows, else `chrome` and `muted`, like the tab
+  bar's Files and Changes buttons; it reads the block's `hidden` from
+  `layout()`) centered in a `chrome` block with a bottom `border`, matching the
   tab bar. Put it in a 40px block beside `tabs` (both in a 42px row). It is
   always shown, so a click runs `layout.toggle` on the panel's block even
   while that is hidden. It doesn't poll or read files. `blockOf` skips
@@ -79,7 +81,7 @@ blocklist (rm -rf, force push, sudo) for you to answer.
 
 **Built from:** `mods/autoyes/main.js` (one `View`), `mod.json` (`place:
 right`, `size: 260`, a palette entry **Auto Yes: show or hide panel** that runs `mod.open`),
-`shield.svg`, `x.svg` and `panel.svg`.
+`shield.svg` and `x.svg`.
 
 - From `herdr`: `layout()`, `run("layout.hide" | "layout.toggle")`,
   `closeOverlay`, `terminals()` (with `labels`, `status`, `report.app`,

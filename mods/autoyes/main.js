@@ -180,13 +180,17 @@ export default class AutoYes extends View {
 // Props { button: true }: a bar button that shows or hides the panel, for a
 // small block next to the tabs. It is always shown, so it can reach the
 // panel's block even while that is hidden.
+// Lit while the panel shows, like the tab bar's Files and Changes buttons.
 function button(t) {
+  const panel = panelOf(layout());
+  const on = Boolean(panel && !panel.hidden);
   return h_flex().size_full().items_center().justify_center().bg(t.chrome).border_b(1).border_color(t.border)
     .child(div().id("toggle").size(26).flex().items_center().justify_center().rounded(6).cursor_pointer()
-      .text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Auto Yes")
+      .bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
+      .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Auto Yes")
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .on_click(() => { const id = blockOf(layout()); if (id) run("layout.toggle", { id }); })
-      .child(svg("mods/autoyes/panel.svg").size(15)));
+      .on_click(() => panel && run("layout.toggle", { id: panel.id }))
+      .child(svg("mods/autoyes/shield.svg").size(15)));
 }
 
 // Made-up data for screenshots: open the panel with props { demo: true, lang }.
@@ -213,15 +217,19 @@ function demo() {
   };
 }
 
-// The id of the layout block that shows this mod, or null.
-function blockOf(node) {
+// The layout block that shows the panel ({ id, hidden, ... }), or null.
+function panelOf(node) {
   if (!node || typeof node !== "object") return null;
-  if (node.content?.mod === "autoyes" && !node.content.props?.button) return node.id ?? null;
+  if (node.content?.mod === "autoyes" && !node.content.props?.button) return node;
   for (const c of node.children ?? []) {
-    const id = blockOf(c);
-    if (id) return id;
+    const found = panelOf(c);
+    if (found) return found;
   }
   return null;
+}
+
+function blockOf(node) {
+  return panelOf(node)?.id ?? null;
 }
 
 function parse(text) {
