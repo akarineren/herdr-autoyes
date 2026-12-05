@@ -125,9 +125,8 @@ export default class AutoYes extends View {
       .on_click(() => exec("open", ["-t", CONFIG]))
       .child(svg("mods/autoyes/shield.svg").size(13)).child(L.rules);
 
-    // Title row doubles as the global switch; the dot turns red if the daemon is gone.
+    // Title row doubles as the global switch; a dead daemon shows the hint line below.
     const header = h_flex().gap(8).items_center().pb(2)
-      .child(div().size(6).rounded(3).bg(alive === false ? t.blocked : t.done))
       .child(div().flex_1().min_w(0).truncate().text_size(14).font_semibold().text_color(t.foreground).child("Auto Yes"))
       .child(rules)
       .child(div().flex_none().text_size(11).text_color(t.dim).child(L.global))

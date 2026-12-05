@@ -90,7 +90,7 @@ shipped one; clone it first with `layout.clone`) with:
 
 Auto Yes is also listed at [herdr.dev/mods](https://herdr.dev/mods). Adding it
 from there copies only the panel; the daemon still comes from `install.sh`.
-Until it runs, the panel shows a red dot and says so.
+Until it runs, the panel says so in red under the title.
 
 Update with `git pull && ./install.sh`. Remove with `./install.sh uninstall`.
 Uninstalling keeps your settings and log in `~/.config/autoyes`.
@@ -105,7 +105,7 @@ Uninstalling keeps your settings and log in `~/.config/autoyes`.
   differ from **All**. Flip it back and it follows **All** again.
 - **Blocklist** opens `~/.config/autoyes/config.json`.
 - Click an agent, or the session in a log entry, to jump to its terminal.
-- The dot by the title turns red if the daemon is not running.
+- A red line under the title means the daemon is not running.
 
 ### From a shell
 

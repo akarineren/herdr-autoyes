@@ -14,8 +14,7 @@ blocklist (rm -rf, force push, sudo) for you to answer.
 `theme().surface` background, padding 12px top and bottom, 14px left and right,
 12.5px text.
 
-- **Header row:** a 6px round dot (`theme().done`, or `theme().blocked` when
-  the daemon is down), then "Auto Yes" in 14px semibold `foreground`. Right
+- **Header row:** "Auto Yes" in 14px semibold `foreground`. Right
   aligned: a **Blocklist** button (13px shield icon `mods/autoyes/shield.svg`
   plus 11px `muted` text, 22px tall, 6px radius, `raised` background on hover),
   the 11px `dim` word **All**, a switch, and a close button (13px
@@ -76,8 +75,8 @@ blocklist (rm -rf, force push, sudo) for you to answer.
 - **Refresh:** every 2s the panel rereads the config, the daemon heartbeat
   (`state.json`) and `log.jsonl`. The agent list is live through
   `terminals()`.
-- **Daemon down:** when the heartbeat is older than 15s, the dot turns red and
-  the hint line appears. Nothing is approved without the daemon.
+- **Daemon down:** when the heartbeat is older than 15s, the hint line
+  appears. Nothing is approved without the daemon.
 
 **Built from:** `mods/autoyes/main.js` (one `View`), `mod.json` (`place:
 right`, `size: 260`, a palette entry **Auto Yes: show or hide panel** that runs `mod.open`),
@@ -105,7 +104,7 @@ right`, `size: 260`, a palette entry **Auto Yes: show or hide panel** that runs 
 
 - The panel alone approves nothing. Run `install.sh` from
   https://github.com/akarineren/herdr-autoyes for the daemon. Without it, the
-  panel shows the red dot and the hint.
+  panel shows the hint.
 - Tell the person before adding it: the panel runs programs (`hc`, `open`,
   `defaults`, `sh`) and reads and writes `~/.config/autoyes`. The daemon
   presses Enter in their agents' terminals.
@@ -120,9 +119,9 @@ right`, `size: 260`, a palette entry **Auto Yes: show or hide panel** that runs 
 **Done when:**
 
 - `herdr-app check ~/.config/herdr-app/mods/autoyes` passes.
-- With the daemon running, the dot is blue and there is no hint. After
-  `launchctl bootout gui/$(id -u)/io.github.akarineren.herdr-autoyes`, the dot
-  turns red and the hint appears within about 15s.
+- With the daemon running there is no hint. After
+  `launchctl bootout gui/$(id -u)/io.github.akarineren.herdr-autoyes`, the
+  hint appears within about 15s.
 - Flipping a row switch away from **All** shows `autoyes` in
   `hc get <t> --json` labels. Flipping it back removes the label.
 - The close button hides the panel (`"hidden": true` for its block in

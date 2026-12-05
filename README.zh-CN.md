@@ -79,8 +79,8 @@ cd herdr-autoyes
 ```
 
 Auto Yes 也收录在 [herdr.dev/mods](https://herdr.dev/mods)。从那里添加只会复制
-面板，守护进程仍然要靠 `install.sh` 安装。守护进程没运行时，面板会显示红点并给出
-提示。
+面板，守护进程仍然要靠 `install.sh` 安装。守护进程没运行时，面板标题下会出现一行
+红字提示。
 
 更新：`git pull && ./install.sh`。卸载：`./install.sh uninstall`，卸载会保留
 `~/.config/autoyes` 里的设置和记录。
@@ -94,7 +94,7 @@ Auto Yes 也收录在 [herdr.dev/mods](https://herdr.dev/mods)。从那里添加
   拨回来就重新跟随全局。
 - **黑名单**按钮打开 `~/.config/autoyes/config.json`。
 - 点 agent 的名字，或者记录里的会话名，可以跳到对应终端。
-- 标题旁的圆点变红，说明守护进程没在运行。
+- 标题下出现红字，说明守护进程没在运行。
 
 ### 命令行
 
