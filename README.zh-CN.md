@@ -67,6 +67,17 @@ cd herdr-autoyes
 **Auto Yes: show or hide panel** 可以再打开。关掉只是隐藏面板，守护进程照常批准。
 所有开关默认都是**关闭**的。
 
+想在标签栏最右边放一个显示/隐藏按钮，就在你自己的布局文件
+（`~/.config/herdr-app/layouts/<name>.json`，不能是自带布局，先用 `layout.clone`
+复制一份）里，把 `tabs` 那个块换成：
+
+```json
+{ "id": "top-bar", "type": "row", "size": { "px": 42 }, "resizable": false, "children": [
+  { "id": "tabs", "type": "block", "content": { "mod": "tabs" }, "size": { "weight": 1 }, "window_drag": true },
+  { "id": "autoyes-button", "type": "block", "content": { "mod": "autoyes", "props": { "button": true } },
+    "size": { "px": 40 }, "window_drag": true } ] }
+```
+
 Auto Yes 也收录在 [herdr.dev/mods](https://herdr.dev/mods)。从那里添加只会复制
 面板，守护进程仍然要靠 `install.sh` 安装。守护进程没运行时，面板会显示红点并给出
 提示。

@@ -77,6 +77,17 @@ its header; **Auto Yes: show or hide panel** in the command palette brings it
 back. Closing it only hides it: the daemon keeps approving. Everything starts
 **off**.
 
+For a show/hide button at the right end of the tab bar, replace the `tabs`
+block in your own layout (`~/.config/herdr-app/layouts/<name>.json`, not a
+shipped one; clone it first with `layout.clone`) with:
+
+```json
+{ "id": "top-bar", "type": "row", "size": { "px": 42 }, "resizable": false, "children": [
+  { "id": "tabs", "type": "block", "content": { "mod": "tabs" }, "size": { "weight": 1 }, "window_drag": true },
+  { "id": "autoyes-button", "type": "block", "content": { "mod": "autoyes", "props": { "button": true } },
+    "size": { "px": 40 }, "window_drag": true } ] }
+```
+
 Auto Yes is also listed at [herdr.dev/mods](https://herdr.dev/mods). Adding it
 from there copies only the panel; the daemon still comes from `install.sh`.
 Until it runs, the panel shows a red dot and says so.

@@ -78,6 +78,17 @@ cd herdr-autoyes
 の **Auto Yes: show or hide panel** で再び表示できます。閉じても隠れるだけで、
 デーモンは承認を続けます。すべて**オフ**の状態で始まります。
 
+タブバーの右端に表示/非表示ボタンを置くには、自分のレイアウト
+（`~/.config/herdr-app/layouts/<name>.json`。付属のレイアウトは `layout.clone` で
+複製してから）の `tabs` ブロックを次のものに置き換えます：
+
+```json
+{ "id": "top-bar", "type": "row", "size": { "px": 42 }, "resizable": false, "children": [
+  { "id": "tabs", "type": "block", "content": { "mod": "tabs" }, "size": { "weight": 1 }, "window_drag": true },
+  { "id": "autoyes-button", "type": "block", "content": { "mod": "autoyes", "props": { "button": true } },
+    "size": { "px": 40 }, "window_drag": true } ] }
+```
+
 Auto Yes は [herdr.dev/mods](https://herdr.dev/mods) にも掲載されています。そこから
 追加するとパネルだけがコピーされるため、デーモンは `install.sh` でインストールして
 ください。デーモンが動いていない間は、パネルに赤い点と案内が表示されます。

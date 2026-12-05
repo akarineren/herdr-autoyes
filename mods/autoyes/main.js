@@ -49,7 +49,7 @@ export default class AutoYes extends View {
     this.alive = null; // unknown until the first read
     this.log = [];
     this.system = "en";
-    if (checking()) return;
+    if (checking() || props()?.button) return;
     // Palette "Auto Yes" runs mod.open, which opens a fresh copy as an
     // overlay. A hidden block is unloaded and can't hear commands, so that
     // copy shows or hides the docked block and closes itself at once.
@@ -107,6 +107,7 @@ export default class AutoYes extends View {
   render(cx) {
     const t = theme();
     const p = props() ?? {};
+    if (p.button) return button(t);
     const { cfg, alive, log, all } = p.demo ? demo() : { cfg: this.cfg ?? {}, alive: this.alive, log: this.log, all: terminals() };
     const L = STRINGS[pick(p.lang || cfg.lang || this.system)];
     const claude = all.filter((x) => x.state === "live" && APPS.includes(x.report?.app));
@@ -176,6 +177,18 @@ export default class AutoYes extends View {
   }
 }
 
+// Props { button: true }: a bar button that shows or hides the panel, for a
+// small block next to the tabs. It is always shown, so it can reach the
+// panel's block even while that is hidden.
+function button(t) {
+  return h_flex().size_full().items_center().justify_center().bg(t.chrome).border_b(1).border_color(t.border)
+    .child(div().id("toggle").size(26).flex().items_center().justify_center().rounded(6).cursor_pointer()
+      .text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Auto Yes")
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click(() => { const id = blockOf(layout()); if (id) run("layout.toggle", { id }); })
+      .child(svg("mods/autoyes/panel.svg").size(15)));
+}
+
 // Made-up data for screenshots: open the panel with props { demo: true, lang }.
 function demo() {
   const at = (h, m, s) => new Date(2026, 0, 1, h, m, s).getTime();
@@ -203,7 +216,7 @@ function demo() {
 // The id of the layout block that shows this mod, or null.
 function blockOf(node) {
   if (!node || typeof node !== "object") return null;
-  if (node.content?.mod === "autoyes") return node.id ?? null;
+  if (node.content?.mod === "autoyes" && !node.content.props?.button) return node.id ?? null;
   for (const c of node.children ?? []) {
     const id = blockOf(c);
     if (id) return id;

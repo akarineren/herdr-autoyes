@@ -64,6 +64,13 @@ blocklist (rm -rf, force push, sudo) for you to answer.
   closes itself (`closeOverlay(props().overlay)`) before drawing anything.
   With no docked block it stays open as an overlay, and its close button
   closes it.
+- **Bar button:** with props `{ "button": true }` the mod draws only a 26px
+  button (`mods/autoyes/panel.svg`, 15px, `dim`, `hover` background, tooltip
+  "Auto Yes") centered in a `chrome` block with a bottom `border`, matching the
+  tab bar. Put it in a 40px block beside `tabs` (both in a 42px row). It is
+  always shown, so a click runs `layout.toggle` on the panel's block even
+  while that is hidden. It doesn't poll or read files. `blockOf` skips
+  blocks with `props.button`.
 - **Refresh:** every 2s the panel rereads the config, the daemon heartbeat
   (`state.json`) and `log.jsonl`. The agent list is live through
   `terminals()`.
@@ -72,7 +79,7 @@ blocklist (rm -rf, force push, sudo) for you to answer.
 
 **Built from:** `mods/autoyes/main.js` (one `View`), `mod.json` (`place:
 right`, `size: 260`, a palette entry **Auto Yes: show or hide panel** that runs `mod.open`),
-`shield.svg` and `x.svg`.
+`shield.svg`, `x.svg` and `panel.svg`.
 
 - From `herdr`: `layout()`, `run("layout.hide" | "layout.toggle")`,
   `closeOverlay`, `terminals()` (with `labels`, `status`, `report.app`,
@@ -119,6 +126,7 @@ right`, `size: 260`, a palette entry **Auto Yes: show or hide panel** that runs 
 - The close button hides the panel (`"hidden": true` for its block in
   `layouts/.state/<layout>.json`). The palette entry shows it again and
   leaves no overlay in `herdr-app status`. Running it again hides it.
+- With the bar button in the layout, clicking it hides and shows the panel.
 - Flipping **All** changes `default_on` in `~/.config/autoyes/config.json`.
 - Opened with props `{ "demo": true, "lang": "ja" }`, the panel matches
   `docs/preview.ja.png`.
