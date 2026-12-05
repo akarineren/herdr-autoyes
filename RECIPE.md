@@ -18,7 +18,8 @@ blocklist (rm -rf, force push, sudo) for you to answer.
   the daemon is down), then "Auto Yes" in 14px semibold `foreground`. Right
   aligned: a **Blocklist** button (13px shield icon `mods/autoyes/shield.svg`
   plus 11px `muted` text, 22px tall, 6px radius, `raised` background on hover),
-  the 11px `dim` word **All**, and a switch.
+  the 11px `dim` word **All**, a switch, and a close button (13px
+  `mods/autoyes/x.svg` in a 22px square, `dim`, `raised` on hover).
 - **Switch:** a track 30×18px with radius 9, `done` when on and `raised` when
   off, and a 14px `foreground` knob at left 2px (off) or 14px (on). The knob
   slides in 140ms ease-out. The header and every agent row use this switch.
@@ -55,6 +56,14 @@ blocklist (rm -rf, force push, sudo) for you to answer.
 - **Clicks:** clicking a session name, in a row or in the log, runs
   `terminal.show`. **Blocklist** opens the config file in the default text
   editor (`open -t`).
+- **Close and reopen:** the close button finds the panel's own block in
+  `layout()` (the block whose `content.mod` is `autoyes`) and runs
+  `layout.hide` on its id. A hidden block is unloaded, so it can't hear a
+  `<mod>.<command>`; the palette entry **Auto Yes: show or hide panel** runs
+  `mod.open` instead. That overlay copy runs `layout.toggle` on the block and
+  closes itself (`closeOverlay(props().overlay)`) before drawing anything.
+  With no docked block it stays open as an overlay, and its close button
+  closes it.
 - **Refresh:** every 2s the panel rereads the config, the daemon heartbeat
   (`state.json`) and `log.jsonl`. The agent list is live through
   `terminals()`.
@@ -62,10 +71,11 @@ blocklist (rm -rf, force push, sudo) for you to answer.
   the hint line appears. Nothing is approved without the daemon.
 
 **Built from:** `mods/autoyes/main.js` (one `View`), `mod.json` (`place:
-right`, `size: 260`, a palette entry **Auto Yes** that runs `mod.open`) and
-`shield.svg`.
+right`, `size: 260`, a palette entry **Auto Yes: show or hide panel** that runs `mod.open`),
+`shield.svg` and `x.svg`.
 
-- From `herdr`: `terminals()` (with `labels`, `status`, `report.app`,
+- From `herdr`: `layout()`, `run("layout.hide" | "layout.toggle")`,
+  `closeOverlay`, `terminals()` (with `labels`, `status`, `report.app`,
   `report.msg`), `theme()`, `props()`, `run("terminal.show")`, `exec`, `hc`,
   `readTextFile`, `writeTextFile` (with the expected text, so a hand edit is
   never overwritten), `home()`, `checking()`.
@@ -106,6 +116,9 @@ right`, `size: 260`, a palette entry **Auto Yes** that runs `mod.open`) and
   turns red and the hint appears within about 15s.
 - Flipping a row switch away from **All** shows `autoyes` in
   `hc get <t> --json` labels. Flipping it back removes the label.
+- The close button hides the panel (`"hidden": true` for its block in
+  `layouts/.state/<layout>.json`). The palette entry shows it again and
+  leaves no overlay in `herdr-app status`. Running it again hides it.
 - Flipping **All** changes `default_on` in `~/.config/autoyes/config.json`.
 - Opened with props `{ "demo": true, "lang": "ja" }`, the panel matches
   `docs/preview.ja.png`.

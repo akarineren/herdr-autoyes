@@ -72,8 +72,10 @@ The installer does three things:
 2. installs the panel to `~/.config/herdr-app/mods/autoyes`
 3. starts the daemon under launchd as `io.github.akarineren.herdr-autoyes`
 
-The panel shows up on the right of the Herdr window. You can also open it from
-the command palette as **Auto Yes**. Everything starts **off**.
+The panel shows up on the right of the Herdr window. Close it with the × in
+its header; **Auto Yes: show or hide panel** in the command palette brings it
+back. Closing it only hides it: the daemon keeps approving. Everything starts
+**off**.
 
 Auto Yes is also listed at [herdr.dev/mods](https://herdr.dev/mods). Adding it
 from there copies only the panel; the daemon still comes from `install.sh`.

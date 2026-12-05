@@ -8,7 +8,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Switch } from "gpui-base";
-import { exec, hc, home, readTextFile, writeTextFile, terminals, theme, run, checking, props } from "herdr";
+import { exec, hc, home, readTextFile, writeTextFile, terminals, theme, run, checking, props, layout, closeOverlay } from "herdr";
 
 const DIR = `${home()}/.config/autoyes`;
 const CONFIG = `${DIR}/config.json`;
@@ -50,9 +50,20 @@ export default class AutoYes extends View {
     this.log = [];
     this.system = "en";
     if (checking()) return;
+    // Palette "Auto Yes" runs mod.open, which opens a fresh copy as an
+    // overlay. A hidden block is unloaded and can't hear commands, so that
+    // copy shows or hides the docked block and closes itself at once.
+    if (props()?.overlay && blockOf(layout())) return this.toggle("layout.toggle");
     cx.spawn(async (cx) => { this.system = await systemLanguage(); cx.notify(); });
     cx.timer.every(2000, (cx) => this.refresh(cx));
     this.refresh(cx);
+  }
+
+  // Hide or toggle the docked block; an overlay copy also closes itself.
+  toggle(cmd) {
+    const id = blockOf(layout());
+    if (id) run(cmd, { id });
+    if (props()?.overlay) closeOverlay(props().overlay);
   }
 
   refresh(cx) {
@@ -119,7 +130,11 @@ export default class AutoYes extends View {
       .child(div().flex_1().min_w(0).truncate().text_size(14).font_semibold().text_color(t.foreground).child("Auto Yes"))
       .child(rules)
       .child(div().flex_none().text_size(11).text_color(t.dim).child(L.global))
-      .child(toggle("global", Boolean(cfg.default_on), (on, cx) => this.setConfig(cx, { default_on: on })));
+      .child(toggle("global", Boolean(cfg.default_on), (on, cx) => this.setConfig(cx, { default_on: on })))
+      .child(div().id("close").flex_none().size(22).rounded(6).flex().items_center().justify_center().cursor_pointer()
+        .text_color(t.dim).hover((s) => s.bg(t.raised).text_color(t.foreground))
+        .on_click(() => this.toggle("layout.hide"))
+        .child(svg("mods/autoyes/x.svg").size(13)));
 
     const row = (x) => {
       const mine = x.labels?.autoyes;
@@ -183,6 +198,17 @@ function demo() {
       { action: "skipped", terminal: "t12", session: "mobile / 1", ts: at(10, 35, 44), msg: "trust this folder" },
     ],
   };
+}
+
+// The id of the layout block that shows this mod, or null.
+function blockOf(node) {
+  if (!node || typeof node !== "object") return null;
+  if (node.content?.mod === "autoyes") return node.id ?? null;
+  for (const c of node.children ?? []) {
+    const id = blockOf(c);
+    if (id) return id;
+  }
+  return null;
 }
 
 function parse(text) {

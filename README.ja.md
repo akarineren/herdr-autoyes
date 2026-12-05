@@ -74,8 +74,9 @@ cd herdr-autoyes
 2. パネルを `~/.config/herdr-app/mods/autoyes` にインストールする
 3. デーモンを launchd のジョブ `io.github.akarineren.herdr-autoyes` として起動する
 
-パネルは Herdr ウィンドウの右側に表示されます。コマンドパレットで **Auto Yes** を
-選んでも開けます。すべて**オフ**の状態で始まります。
+パネルは Herdr ウィンドウの右側に表示されます。ヘッダーの × で閉じ、コマンドパレット
+の **Auto Yes: show or hide panel** で再び表示できます。閉じても隠れるだけで、
+デーモンは承認を続けます。すべて**オフ**の状態で始まります。
 
 Auto Yes は [herdr.dev/mods](https://herdr.dev/mods) にも掲載されています。そこから
 追加するとパネルだけがコピーされるため、デーモンは `install.sh` でインストールして

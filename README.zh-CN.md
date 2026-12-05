@@ -63,8 +63,9 @@ cd herdr-autoyes
 2. 把面板装到 `~/.config/herdr-app/mods/autoyes`
 3. 用 launchd 启动守护进程，任务名 `io.github.akarineren.herdr-autoyes`
 
-面板出现在 Herdr 窗口右侧，也可以在命令面板里搜 **Auto Yes** 打开。所有开关默认
-都是**关闭**的。
+面板出现在 Herdr 窗口右侧。点标题栏的 × 可以关掉，在命令面板里搜
+**Auto Yes: show or hide panel** 可以再打开。关掉只是隐藏面板，守护进程照常批准。
+所有开关默认都是**关闭**的。
 
 Auto Yes 也收录在 [herdr.dev/mods](https://herdr.dev/mods)。从那里添加只会复制
 面板，守护进程仍然要靠 `install.sh` 安装。守护进程没运行时，面板会显示红点并给出
