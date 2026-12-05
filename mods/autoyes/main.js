@@ -184,9 +184,11 @@ export default class AutoYes extends View {
 function button(t) {
   const panel = panelOf(layout());
   const on = Boolean(panel && !panel.hidden);
-  return h_flex().size_full().items_center().justify_center().bg(t.chrome).border_b(1).border_color(t.border)
+  // Right-aligned with the tab bar's 10px padding, so its gap to "+" is the
+  // tab bar's own right padding and the edge spacing matches.
+  return h_flex().size_full().items_center().justify_end().pr(10).bg(t.chrome).border_b(1).border_color(t.border)
     .child(div().id("toggle").size(26).flex().items_center().justify_center().rounded(6).cursor_pointer()
-      .bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
+      .bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.dim)
       .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Auto Yes")
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click(() => panel && run("layout.toggle", { id: panel.id }))

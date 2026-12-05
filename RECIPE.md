@@ -66,10 +66,10 @@ blocklist (rm -rf, force push, sudo) for you to answer.
   closes it.
 - **Bar button:** with props `{ "button": true }` the mod draws only a 26px
   button (the shield, 15px, tooltip "Auto Yes"; `selected` background and
-  `foreground` while the panel shows, else `chrome` and `muted`, like the tab
+  `foreground` while the panel shows, else `chrome` and `dim` like "+", like the tab
   bar's Files and Changes buttons; it reads the block's `hidden` from
   `layout()`) centered in a `chrome` block with a bottom `border`, matching the
-  tab bar. Put it in a 40px block beside `tabs` (both in a 42px row). It is
+  tab bar. It sits right-aligned with 10px right padding, the tab bar's own. Put it in a 36px block beside `tabs` (both in a 42px row). It is
   always shown, so a click runs `layout.toggle` on the panel's block even
   while that is hidden. It doesn't poll or read files. `blockOf` skips
   blocks with `props.button`.

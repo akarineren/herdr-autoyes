@@ -85,7 +85,7 @@ shipped one; clone it first with `layout.clone`) with:
 { "id": "top-bar", "type": "row", "size": { "px": 42 }, "resizable": false, "children": [
   { "id": "tabs", "type": "block", "content": { "mod": "tabs" }, "size": { "weight": 1 }, "window_drag": true },
   { "id": "autoyes-button", "type": "block", "content": { "mod": "autoyes", "props": { "button": true } },
-    "size": { "px": 40 }, "window_drag": true } ] }
+    "size": { "px": 36 }, "window_drag": true } ] }
 ```
 
 Auto Yes is also listed at [herdr.dev/mods](https://herdr.dev/mods). Adding it

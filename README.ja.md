@@ -86,7 +86,7 @@ cd herdr-autoyes
 { "id": "top-bar", "type": "row", "size": { "px": 42 }, "resizable": false, "children": [
   { "id": "tabs", "type": "block", "content": { "mod": "tabs" }, "size": { "weight": 1 }, "window_drag": true },
   { "id": "autoyes-button", "type": "block", "content": { "mod": "autoyes", "props": { "button": true } },
-    "size": { "px": 40 }, "window_drag": true } ] }
+    "size": { "px": 36 }, "window_drag": true } ] }
 ```
 
 Auto Yes は [herdr.dev/mods](https://herdr.dev/mods) にも掲載されています。そこから
