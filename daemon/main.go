@@ -6,10 +6,10 @@
 // we read config, list blocked agents and handle each one:
 //
 //  1. the agent reports blocked/permission, and the terminal is enabled
-//  2. the bottom of the screen is an approve-once dialog with option 1 selected
+//  2. the bottom of the screen is a dialog whose option 1 is approve-once
 //  3. the dialog (and the status message) pass the deny rules
 //  4. two reads `poll` apart show the same dialog for the same prompt
-//  5. Enter
+//  5. the key that picks option 1 (Claude Code: "1", Codex: Enter)
 package main
 
 import (
@@ -168,20 +168,20 @@ func (d *daemon) handle(addr string, cfg config) {
 		}
 		dlg, whole := d.dialog(addr, rule)
 		if dlg != "" && dlg == last {
-			d.answer(at, cfg, t.Status.Msg, dlg, whole, t.StatusMs)
+			d.answer(at, cfg, rule.key, t.Status.Msg, dlg, whole, t.StatusMs)
 			return
 		}
 		last = dlg
 	}
 	d.settle(addr, t.StatusMs)
-	d.log("skipped", at, t.Status.Msg, "no approve-once dialog with option 1 selected")
+	d.log("skipped", at, t.Status.Msg, "no approve-once dialog")
 }
 
-// answer holds a dialog the deny rules match, and presses Enter on any other.
-// Enter is pressed once and never again: hc queues a key while the person is
+// answer holds a dialog the deny rules match, and presses key on any other.
+// The key is pressed once and never again: hc queues a key while the person is
 // typing in that terminal and delivers it later even if `hc keys` is killed,
-// so a retry would press a second Enter on whatever comes next.
-func (d *daemon) answer(at where, cfg config, msg, dlg string, whole bool, ms int64) {
+// so a retry would press a second key on whatever comes next.
+func (d *daemon) answer(at where, cfg config, key, msg, dlg string, whole bool, ms int64) {
 	d.settle(at.addr, ms)
 	what := summary(msg, dlg)
 	if r := deniedBy(cfg, dlg, msg); r != "" {
@@ -196,21 +196,21 @@ func (d *daemon) answer(at where, cfg config, msg, dlg string, whole bool, ms in
 	stop := make(chan struct{})
 	seen := make(chan string, 1)
 	go d.watchHold(at.addr, stop, seen)
-	_, err := d.hcRun(keyLimit, "keys", at.addr, "enter")
+	_, err := d.hcRun(keyLimit, "keys", at.addr, key)
 	close(stop)
 	held := <-seen
 	if err != nil {
-		d.log("error", at, what, "hc keys: "+err.Error()+"; Enter may still arrive"+held)
+		d.log("error", at, what, "hc keys: "+err.Error()+"; the key may still arrive"+held)
 		return
 	}
 	why := ""
 	if waited := time.Since(start); waited > 2*time.Second {
-		why = fmt.Sprintf("hc held Enter %.0fs%s", waited.Seconds(), held)
+		why = fmt.Sprintf("hc held the key %.0fs%s", waited.Seconds(), held)
 	}
 	d.log("approved", at, what, why)
 }
 
-// watchHold explains a long hold for the log: while hc keeps Enter back, it
+// watchHold explains a long hold for the log: while hc keeps the key back, it
 // reads the screen every second and reports how often it changed, and the
 // first line that did. A still screen points at input, a moving one at output.
 func (d *daemon) watchHold(addr string, stop <-chan struct{}, seen chan<- string) {

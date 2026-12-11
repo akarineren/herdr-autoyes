@@ -11,22 +11,27 @@ import (
 // bottom, never what a status message says (that can describe another record,
 // e.g. a subagent, or be a moment old).
 //
-//	yes: option 1 of the bottom options block, selected, meaning "approve once".
+//	yes: option 1 of the bottom options block, meaning "approve once".
 //	     The "Yes, and ..." variants change modes or save rules; they stay with you.
 //	top: the dialog's first line, searched upward from the options block.
+//	key: what picks option 1. Claude Code takes its number wherever the cursor
+//	     is, so option 1 need not be selected; Codex gets Enter, so it must be.
 type agentRule struct {
 	yes *regexp.Regexp
 	top *regexp.Regexp
+	key string
 }
 
 var agents = map[string]agentRule{
 	"claude-code": {
-		yes: regexp.MustCompile(`^\s*❯\s*1\.\s*Yes\s*$`),
+		yes: regexp.MustCompile(`^\s*(?:❯\s*)?1\.\s*Yes\s*$`),
 		top: regexp.MustCompile(`^\s*─{8,}\s*$`),
+		key: "1",
 	},
 	"codex": {
 		yes: regexp.MustCompile(`^\s*›\s*1\.\s*Yes, proceed \(y\)\s*$`),
 		top: regexp.MustCompile(`^\s*Would you like to\b`),
+		key: "enter",
 	},
 }
 
@@ -38,8 +43,8 @@ var optionOne = regexp.MustCompile(`^\s*(?:[❯›>]\s*)?1\.\s`)
 const optionsTail = 8
 
 // dialog returns the text of the approval dialog at the bottom of the screen
-// (whitespace folded), or "" unless option 1 there is selected and means
-// "approve once". A dialog taller than the screen has lost its top line: its
+// (whitespace folded), or "" unless option 1 there means "approve once" (and
+// is selected, where the rule asks for that). A dialog taller than the screen has lost its top line: its
 // text then starts at the top of the screen, and whole is false.
 func dialog(rule agentRule, screen string) (text string, whole bool) {
 	lines := nonEmpty(screen)

@@ -5,7 +5,7 @@ a long agent run doesn't wait for you to press Enter hundreds of times. A panel
 lists your agents, local or on remote SSH machines, each with an auto approve
 switch, and a log of every prompt that was approved, held or skipped, and in
 which session. A small daemon from the same repository does the confirming: it
-presses Enter only on an approve-once dialog and leaves anything on its
+picks only the approve-once option of a dialog and leaves anything on its
 blocklist (rm -rf, force push, sudo) for you to answer.
 
 ![Auto Yes](preview.png)
@@ -107,7 +107,7 @@ right`, `size: 260`, a palette entry **Auto Yes: show or hide panel** that runs 
   panel shows the hint.
 - Tell the person before adding it: the panel runs programs (`hc`, `open`,
   `defaults`, `sh`) and reads and writes `~/.config/autoyes`. The daemon
-  presses Enter in their agents' terminals.
+  presses keys (`1` or Enter) in their agents' terminals.
 - `Switch` ignores state styles such as `hover`, and `herdr-app check` warns
   about them. Style the element around the switch instead.
 - Put the agents and the log in one scroll container. With two, the first

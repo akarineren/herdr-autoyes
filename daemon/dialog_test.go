@@ -91,30 +91,26 @@ func TestDialog(t *testing.T) {
 		"claude rule on codex screen": {claude, codexScreen},
 		"codex rule on claude screen": {codex, claudeScreen},
 		"folder trust":                {claude, trustScreen},
-		"cursor on option 2": {claude, `────────────
- Bash command
- rm -rf x
- Do you want to proceed?
-   1. Yes
- ❯ 2. Yes, and don't ask again
-   3. No
-`},
 		"Yes-and variant selected": {claude, `────────────
  Edit file
  ❯ 1. Yes, and auto-accept edits
    2. No
 `},
-		"yes line in a diff above another dialog": {claude, `────────────
- Edit file deny_test.go
- + ❯ 1. Yes
- Do you want to make this edit?
-   1. Yes
- ❯ 2. No
-`},
 		"yes line in transcript, dialog not drawn": {claude, " ❯ 1. Yes\n" + "line\nline\nline\nline\nline\nline\nline\nline\n❯ \n"},
 		"nothing between top and options":          {claude, "────────────\n ❯ 1. Yes\n   2. No\n"},
 		"empty screen":                             {claude, ""},
 	}
+	// Claude Code: "1" picks option 1 wherever the cursor is.
+	moved := "────────────\n Bash command\n mkdir x\n Do you want to proceed?\n   1. Yes\n ❯ 2. Yes, and don't ask again\n   3. No\n"
+	if dlg, _ := dialog(claude, moved); dlg == "" {
+		t.Error("claude: cursor on option 2 should still be answered with 1")
+	}
+	// Codex gets Enter, so its option 1 must be selected.
+	codexMoved := strings.Replace(strings.Replace(codexScreen, "› 1.", "  1.", 1), "  2.", "› 2.", 1)
+	if dlg, _ := dialog(codex, codexMoved); dlg != "" {
+		t.Errorf("codex: cursor off option 1 answered: %q", dlg)
+	}
+
 	// Taller than the screen: the top line scrolled off.
 	tall := " │ python3 - <<'EOF'\n │ EOF\n Contains brace with quote character\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n ↑ 13 more lines\n tab to amend · esc to cancel\n"
 	if dlg, whole := dialog(claude, tall); whole || !strings.HasPrefix(dlg, "│ python3") {

@@ -6,8 +6,8 @@ Approve Claude Code and Codex permission prompts automatically in
 [Herdr](https://herdr.dev), on your Mac and on every machine Herdr reaches
 over SSH, with nothing installed on those machines.
 
-You switch it on per agent (or for all of them). It presses Enter only on the
-plain "approve once" option, and it leaves anything that matches your blocklist
+You switch it on per agent (or for all of them). It picks only the plain
+"approve once" option, and it leaves anything that matches your blocklist
 (`rm -rf`, `git push --force`, `sudo`, …) for you to answer yourself.
 
 <img src="preview.png" alt="The Auto Yes panel in Herdr" width="260">
@@ -42,9 +42,11 @@ doesn't fit:
 - **Per-agent switch.** One switch for all agents, one per agent to differ from
   it. Each choice is stored as a label on the terminal, on its own machine.
 - **Blocklist.** Case-insensitive regular expressions. A match is held for you.
-- **Screen-checked.** It presses Enter only when the bottom of the screen is an
-  approve-once dialog with option 1 selected, and two reads 250 ms apart show
-  the same dialog: about half a second after the prompt appears. Folder-trust
+- **Screen-checked.** It answers only when the bottom of the screen is a
+  dialog whose option 1 is approve-once, and two reads 250 ms apart show the
+  same dialog: about half a second after the prompt appears. In Claude Code it
+  presses `1`, which picks option 1 wherever the cursor is; in Codex it
+  presses Enter, so option 1 must be selected. Folder-trust
   prompts, "Yes, and don't ask again" and anything it does not recognize are
   left alone.
 - **Panel and log.** A Herdr panel shows every agent with its switch and a log
@@ -159,7 +161,7 @@ your Mac                                          any machine (local or SSH)
 │    option 1 = approve once?   │               │                          │
 │ 4. blocklist                  │               │                          │
 │ 5. same again 250 ms later?   │  hc keys      │                          │
-│ 6. Enter                      │ ────────────▶ │                          │
+│ 6. "1" (Codex: Enter)         │ ────────────▶ │                          │
 └───────────────────────────────┘               └──────────────────────────┘
           ▲ reads config, writes log
 ┌───────────────────────────────┐
@@ -180,10 +182,10 @@ your Mac                                          any machine (local or SSH)
 
 ## Supported agents
 
-| Agent | Approve-once option | Request taken from | Tested with |
-|---|---|---|---|
-| Claude Code | `❯ 1. Yes` | status message and dialog | 2.1.333 |
-| Codex | `› 1. Yes, proceed (y)` | dialog (`$ command`) | 0.172.0 |
+| Agent | Approve-once option | Key | Request taken from | Tested with |
+|---|---|---|---|---|
+| Claude Code | `1. Yes`, selected or not | `1` | status message and dialog | 2.1.340 |
+| Codex | `› 1. Yes, proceed (y)`, selected | Enter | dialog (`$ command`) | 0.172.0 |
 
 Agents draw their own dialogs and can change them in any release. When a
 dialog no longer matches, prompts are skipped, not approved. To add an agent,
@@ -199,12 +201,12 @@ built from a real screen in `daemon/dialog_test.go`.
 - A dialog taller than the screen (a long command) has scrolled its top off.
   The blocklist can't see all of it, so such a dialog is held when the
   blocklist has any rules, and approved when it is empty.
-- If you answer a prompt yourself at the moment the daemon acts, Enter can
+- If you answer a prompt yourself at the moment the daemon acts, its key can
   reach the next prompt. The daemon checks the prompt again right before
-  Enter, which makes this unlikely, not impossible.
+  the key, which makes this unlikely, not impossible.
 - While you type in an agent's terminal, or move or scroll the mouse over it,
-  herdr-core holds the daemon's Enter until it has been quiet, up to 60 seconds (`draft_wait` in herdr-core's
-  `config.toml` on that machine). The daemon presses Enter once and never
+  herdr-core holds the daemon's key press until it has been quiet, up to 60 seconds (`draft_wait` in herdr-core's
+  `config.toml` on that machine). The daemon presses the key once and never
   retries, because a held key is delivered even if `hc keys` is stopped.
 
 ## Development
