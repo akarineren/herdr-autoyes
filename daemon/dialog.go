@@ -39,18 +39,16 @@ const optionsTail = 8
 
 // dialog returns the text of the approval dialog at the bottom of the screen
 // (whitespace folded), or "" unless option 1 there is selected and means
-// "approve once".
-func dialog(rule agentRule, screen string) string {
+// "approve once". A dialog taller than the screen has lost its top line: its
+// text then starts at the top of the screen, and whole is false.
+func dialog(rule agentRule, screen string) (text string, whole bool) {
 	lines := nonEmpty(screen)
 	i := lastMatch(lines, optionOne)
 	if i < 0 || len(lines)-i > optionsTail || !rule.yes.MatchString(lines[i]) {
-		return ""
+		return "", false
 	}
-	j := lastMatch(lines[:i], rule.top)
-	if j < 0 {
-		return ""
-	}
-	return fold(strings.Join(lines[j+1:i], " "))
+	j := lastMatch(lines[:i], rule.top) // -1: scrolled off
+	return fold(strings.Join(lines[j+1:i], " ")), j >= 0
 }
 
 // summary is what the log shows: the status message when it is about this

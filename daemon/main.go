@@ -166,9 +166,9 @@ func (d *daemon) handle(addr string, cfg config) {
 		if !d.still(addr, t.StatusMs) {
 			return
 		}
-		dlg := d.dialog(addr, rule)
+		dlg, whole := d.dialog(addr, rule)
 		if dlg != "" && dlg == last {
-			d.answer(at, cfg, t.Status.Msg, dlg, t.StatusMs)
+			d.answer(at, cfg, t.Status.Msg, dlg, whole, t.StatusMs)
 			return
 		}
 		last = dlg
@@ -181,11 +181,15 @@ func (d *daemon) handle(addr string, cfg config) {
 // Enter is pressed once and never again: hc queues a key while the person is
 // typing in that terminal and delivers it later even if `hc keys` is killed,
 // so a retry would press a second Enter on whatever comes next.
-func (d *daemon) answer(at where, cfg config, msg, dlg string, ms int64) {
+func (d *daemon) answer(at where, cfg config, msg, dlg string, whole bool, ms int64) {
 	d.settle(at.addr, ms)
 	what := summary(msg, dlg)
 	if r := deniedBy(cfg, dlg, msg); r != "" {
 		d.log("held", at, what, r)
+		return
+	}
+	if !whole && len(cfg.deny) > 0 {
+		d.log("held", at, what, "dialog taller than the screen: the deny rules can't see all of it")
 		return
 	}
 	start := time.Now()
@@ -271,10 +275,10 @@ func (d *daemon) prompt(addr string) (terminal, agentRule, bool) {
 	return t, rule, ok && t.Status.State == "blocked" && t.Status.Kind == "permission"
 }
 
-func (d *daemon) dialog(addr string, rule agentRule) string {
+func (d *daemon) dialog(addr string, rule agentRule) (string, bool) {
 	screen, err := d.hcText("read", addr)
 	if err != nil {
-		return ""
+		return "", false
 	}
 	return dialog(rule, screen)
 }

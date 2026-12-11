@@ -196,6 +196,9 @@ built from a real screen in `daemon/dialog_test.go`.
   can run any OS that herdr-core supports.
 - The blocklist sees only the text the dialog shows. It does not inspect a
   command hidden inside a script that the agent runs.
+- A dialog taller than the screen (a long command) has scrolled its top off.
+  The blocklist can't see all of it, so such a dialog is held when the
+  blocklist has any rules, and approved when it is empty.
 - If you answer a prompt yourself at the moment the daemon acts, Enter can
   reach the next prompt. The daemon checks the prompt again right before
   Enter, which makes this unlikely, not impossible.

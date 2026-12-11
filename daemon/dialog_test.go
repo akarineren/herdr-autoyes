@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -65,21 +66,21 @@ const trustScreen = `  ❯ 1. Yes
 func TestDialog(t *testing.T) {
 	claude, codex := agents["claude-code"], agents["codex"]
 
-	dlg := dialog(claude, claudeScreen)
-	if dlg == "" || summary("approve Bash: mkdir probe-dir", dlg) != "approve Bash: mkdir probe-dir" {
+	dlg, whole := dialog(claude, claudeScreen)
+	if dlg == "" || !whole || summary("approve Bash: mkdir probe-dir", dlg) != "approve Bash: mkdir probe-dir" {
 		t.Errorf("claude dialog %q", dlg)
 	}
 	hooked := "PermissionRequest hook failed: exit 127 · approve Bash: mkdir probe-dir"
-	if got := summary(hooked, dialog(claude, claudeScreen)); got != hooked {
+	if got := summary(hooked, dlg); got != hooked {
 		t.Errorf("message with a prefix: %q", got)
 	}
-	dlg = dialog(codex, codexScreen)
+	dlg, _ = dialog(codex, codexScreen)
 	if got := summary("", dlg); got != "mkdir from-codex" {
 		t.Errorf("codex summary %q from %q", got, dlg)
 	}
 
 	// A message about another record must not stand in for the dialog shown.
-	if got := summary("approve Bash: rm -rf x", dialog(claude, claudeScreen)); got == "approve Bash: rm -rf x" {
+	if got := summary("approve Bash: rm -rf x", dlg); got == "approve Bash: rm -rf x" {
 		t.Error("summary trusted a message that is not on screen")
 	}
 
@@ -111,12 +112,17 @@ func TestDialog(t *testing.T) {
  ❯ 2. No
 `},
 		"yes line in transcript, dialog not drawn": {claude, " ❯ 1. Yes\n" + "line\nline\nline\nline\nline\nline\nline\nline\n❯ \n"},
-		"no top line":                     {claude, " Bash command\n mkdir x\n ❯ 1. Yes\n   2. No\n"},
-		"nothing between top and options": {claude, "────────────\n ❯ 1. Yes\n   2. No\n"},
-		"empty screen":                    {claude, ""},
+		"nothing between top and options":          {claude, "────────────\n ❯ 1. Yes\n   2. No\n"},
+		"empty screen":                             {claude, ""},
 	}
+	// Taller than the screen: the top line scrolled off.
+	tall := " │ python3 - <<'EOF'\n │ EOF\n Contains brace with quote character\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n ↑ 13 more lines\n tab to amend · esc to cancel\n"
+	if dlg, whole := dialog(claude, tall); whole || !strings.HasPrefix(dlg, "│ python3") {
+		t.Errorf("tall dialog: %q whole=%v", dlg, whole)
+	}
+
 	for name, c := range none {
-		if dlg := dialog(c.rule, c.screen); dlg != "" {
+		if dlg, _ := dialog(c.rule, c.screen); dlg != "" {
 			t.Errorf("%s: got dialog %q", name, dlg)
 		}
 	}
