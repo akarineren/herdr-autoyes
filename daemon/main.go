@@ -22,7 +22,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 )
@@ -195,7 +194,7 @@ func (d *daemon) answer(at where, cfg config, key, msg, dlg string, whole bool, 
 	start := time.Now()
 	stop := make(chan struct{})
 	seen := make(chan string, 1)
-	go d.watchHold(at.addr, stop, seen)
+	go d.watchHold(at.addr, ms, stop, seen)
 	_, err := d.hcRun(keyLimit, "keys", at.addr, key)
 	close(stop)
 	held := <-seen
@@ -210,53 +209,30 @@ func (d *daemon) answer(at where, cfg config, key, msg, dlg string, whole bool, 
 	d.log("approved", at, what, why)
 }
 
-// watchHold explains a long hold for the log: while hc keeps the key back, it
-// reads the screen every second and reports how often it changed, and the
-// first line that did. A still screen points at input, a moving one at output.
-func (d *daemon) watchHold(addr string, stop <-chan struct{}, seen chan<- string) {
-	select {
-	case <-stop:
-		seen <- ""
-		return
-	case <-time.After(2 * time.Second):
-	}
-	prev, _ := d.hcText("read", addr)
-	reads, changes, first := 0, 0, ""
+// watchHold explains a long wait for the log. It checks every poll whether
+// the prompt is still up, which tells a key that hc held back (the prompt
+// stays up until hc keys returns) from hc keys returning late (the prompt was
+// answered long before).
+func (d *daemon) watchHold(addr string, ms int64, stop <-chan struct{}, seen chan<- string) {
+	start := time.Now()
 	for {
 		select {
 		case <-stop:
-			seen <- fmt.Sprintf("; screen changed %d of %d reads%s", changes, reads, first)
+			seen <- "; prompt still up when hc keys returned"
 			return
-		case <-time.After(time.Second):
+		case <-time.After(poll):
 		}
-		cur, err := d.hcText("read", addr)
-		if err != nil {
-			continue
+		var t terminal
+		if err := d.hcJSON(&t, "get", addr); err != nil {
+			continue // unknown, not gone
 		}
-		reads++
-		if cur != prev {
-			changes++
-			if first == "" {
-				first = ", first at: " + firstDiff(prev, cur)
-			}
-		}
-		prev = cur
-	}
-}
-
-// firstDiff is the first line of b that differs from a, trimmed for the log.
-func firstDiff(a, b string) string {
-	al, bl := strings.Split(a, "\n"), strings.Split(b, "\n")
-	for i, l := range bl {
-		if i >= len(al) || al[i] != l {
-			l = strings.TrimSpace(l)
-			if r := []rune(l); len(r) > 80 {
-				l = string(r[:80])
-			}
-			return fmt.Sprintf("%q", l)
+		if t.Status == nil || t.StatusMs != ms || t.Status.State != "blocked" {
+			gone := time.Since(start)
+			<-stop
+			seen <- fmt.Sprintf("; prompt answered after %.1fs", gone.Seconds())
+			return
 		}
 	}
-	return `""`
 }
 
 // still is whether the terminal shows the same permission prompt.
