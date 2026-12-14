@@ -46,7 +46,9 @@ doesn't fit:
   dialog whose option 1 is approve-once, and two reads 250 ms apart show the
   same dialog: about half a second after the prompt appears. In Claude Code it
   presses `1`, which picks option 1 wherever the cursor is; in Codex it
-  presses Enter, so option 1 must be selected. Folder-trust
+  presses Enter, so option 1 must be selected. A dialog with no cursor on any
+  option is left alone: Claude Code shows it that way while its input box holds
+  a draft, and a `1` would be typed into the draft. Folder-trust
   prompts, "Yes, and don't ask again" and anything it does not recognize are
   left alone.
 - **Panel and log.** A Herdr panel shows every agent with its switch and a log

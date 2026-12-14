@@ -97,6 +97,7 @@ func TestDialog(t *testing.T) {
    2. No
 `},
 		"yes line in transcript, dialog not drawn": {claude, " ❯ 1. Yes\n" + "line\nline\nline\nline\nline\nline\nline\nline\n❯ \n"},
+		"no cursor: input box holds a draft":       {claude, "────────────\n Bash command\n echo $(date)\n Command contains subexpressions $()\n Do you want to proceed?\n   1. Yes\n   2. No\n Send or clear your message to answer · ctrl+s to stash\n────────────\n❯ 11\n────────────\n  ⏵⏵ accept edits on (shift+tab to cycle)\n"},
 		"nothing between top and options":          {claude, "────────────\n ❯ 1. Yes\n   2. No\n"},
 		"empty screen":                             {claude, ""},
 	}

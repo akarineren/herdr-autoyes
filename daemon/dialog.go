@@ -16,11 +16,18 @@ import (
 //	top: the dialog's first line, searched upward from the options block.
 //	key: what picks option 1. Claude Code takes its number wherever the cursor
 //	     is, so option 1 need not be selected; Codex gets Enter, so it must be.
+//
+// A dialog with no cursor (❯/›) on any option does not have the keyboard:
+// Claude Code does that while its input box holds a draft ("Send or clear
+// your message to answer"), and a "1" pressed then is typed into the draft.
 type agentRule struct {
 	yes *regexp.Regexp
 	top *regexp.Regexp
 	key string
 }
+
+// An option line with the cursor on it.
+var cursorOn = regexp.MustCompile(`^\s*[❯›]\s*\d+\.\s`)
 
 var agents = map[string]agentRule{
 	"claude-code": {
@@ -49,7 +56,7 @@ const optionsTail = 8
 func dialog(rule agentRule, screen string) (text string, whole bool) {
 	lines := nonEmpty(screen)
 	i := lastMatch(lines, optionOne)
-	if i < 0 || len(lines)-i > optionsTail || !rule.yes.MatchString(lines[i]) {
+	if i < 0 || len(lines)-i > optionsTail || !rule.yes.MatchString(lines[i]) || lastMatch(lines[i:], cursorOn) < 0 {
 		return "", false
 	}
 	j := lastMatch(lines[:i], rule.top) // -1: scrolled off
