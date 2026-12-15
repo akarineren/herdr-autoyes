@@ -60,9 +60,9 @@ type daemon struct {
 	dir string
 
 	mu     sync.Mutex
-	busy   map[string]bool  // address -> being handled
-	done   map[string]int64 // address -> status_ms already settled
-	cfgErr string           // last config error logged, to log each once
+	busy   map[string]bool   // address -> being handled
+	done   map[string]judged // address -> the prompt last answered, held or skipped
+	cfgErr string            // last config error logged, to log each once
 }
 
 func main() {
@@ -72,7 +72,7 @@ func main() {
 	flag.Parse()
 
 	d := &daemon{hc: findHC(*hcPath, home), dir: *dir,
-		busy: map[string]bool{}, done: map[string]int64{}}
+		busy: map[string]bool{}, done: map[string]judged{}}
 	if err := os.MkdirAll(d.dir, 0o755); err != nil {
 		fmt.Fprintln(os.Stderr, "autoyes:", err)
 		os.Exit(1)
@@ -156,7 +156,7 @@ func (d *daemon) scan() {
 // dropped: the next scan judges what is there now.
 func (d *daemon) handle(addr string, cfg config) {
 	t, rule, ok := d.prompt(addr)
-	if !ok || !enabled(cfg, t.Labels) || d.settled(addr, t.StatusMs) {
+	if !ok || !enabled(cfg, t.Labels) || d.judged(addr, judged{t.StatusMs, ""}) {
 		return
 	}
 	at := where{addr, t.Labels["where"]}
@@ -167,12 +167,15 @@ func (d *daemon) handle(addr string, cfg config) {
 		}
 		dlg, whole := d.dialog(addr, rule)
 		if dlg != "" && dlg == last {
+			if d.judged(addr, judged{t.StatusMs, dlg}) {
+				return // ours, still on screen
+			}
 			d.answer(at, cfg, rule.key, t.Status.Msg, dlg, whole, t.StatusMs)
 			return
 		}
 		last = dlg
 	}
-	d.settle(addr, t.StatusMs)
+	d.judge(addr, judged{t.StatusMs, ""})
 	d.log("skipped", at, t.Status.Msg, "no approve-once dialog")
 }
 
@@ -181,7 +184,7 @@ func (d *daemon) handle(addr string, cfg config) {
 // typing in that terminal and delivers it later even if `hc keys` is killed,
 // so a retry would press a second key on whatever comes next.
 func (d *daemon) answer(at where, cfg config, key, msg, dlg string, whole bool, ms int64) {
-	d.settle(at.addr, ms)
+	d.judge(at.addr, judged{ms, dlg})
 	what := summary(msg, dlg)
 	if r := deniedBy(cfg, dlg, msg); r != "" {
 		d.log("held", at, what, r)
@@ -277,15 +280,23 @@ func (d *daemon) release(addr string) {
 	d.mu.Unlock()
 }
 
-func (d *daemon) settled(addr string, ms int64) bool {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return d.done[addr] == ms
+// judged names one prompt. status_ms alone is not enough: when Claude Code
+// asks for several tools at once ("Read file 1 of 2"), hc may keep the same
+// status_ms for the next dialog, which must not count as already answered.
+type judged struct {
+	ms  int64
+	dlg string // "" for a prompt skipped as not approvable
 }
 
-func (d *daemon) settle(addr string, ms int64) {
+func (d *daemon) judged(addr string, j judged) bool {
 	d.mu.Lock()
-	d.done[addr] = ms
+	defer d.mu.Unlock()
+	return d.done[addr] == j
+}
+
+func (d *daemon) judge(addr string, j judged) {
+	d.mu.Lock()
+	d.done[addr] = j
 	d.mu.Unlock()
 }
 
