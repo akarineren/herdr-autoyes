@@ -97,3 +97,28 @@ func lastMatch(lines []string, re *regexp.Regexp) int {
 var spaces = regexp.MustCompile(`\s+`)
 
 func fold(s string) string { return strings.TrimSpace(spaces.ReplaceAllString(s, " ")) }
+
+var (
+	rule  = regexp.MustCompile(`^\s*─{8,}`)
+	input = regexp.MustCompile(`^\s*❯\s?(.*?)\s*$`)
+	ones  = regexp.MustCompile(`^1+$`)
+)
+
+// stray counts the "1"s in Claude Code's input box when that is all it holds.
+// hc sometimes delivers a key twice: the first "1" answers the dialog, the
+// late one lands in the empty input box, and the next dialog then waits for
+// that "draft" to be sent or cleared. The input box is the last ❯ line framed
+// by two rules at the bottom of the screen.
+func stray(screen string) int {
+	lines := nonEmpty(screen)
+	for k := len(lines) - 2; k >= 1 && len(lines)-k <= 5; k-- {
+		m := input.FindStringSubmatch(lines[k])
+		if m != nil && rule.MatchString(lines[k-1]) && rule.MatchString(lines[k+1]) {
+			if ones.MatchString(m[1]) {
+				return len(m[1])
+			}
+			return 0
+		}
+	}
+	return 0
+}

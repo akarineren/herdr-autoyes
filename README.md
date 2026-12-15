@@ -48,7 +48,10 @@ doesn't fit:
   presses `1`, which picks option 1 wherever the cursor is; in Codex it
   presses Enter, so option 1 must be selected. A dialog with no cursor on any
   option is left alone: Claude Code shows it that way while its input box holds
-  a draft, and a `1` would be typed into the draft. Folder-trust
+  a draft, and a `1` would be typed into the draft. The one exception: hc
+  sometimes delivers a key twice, so a lone `1` (or `11`) in the input box
+  within two minutes of the daemon's own press is its key, and it deletes it,
+  which gives the dialog its cursor back. Folder-trust
   prompts, "Yes, and don't ask again" and anything it does not recognize are
   left alone.
 - **Panel and log.** A Herdr panel shows every agent with its switch and a log

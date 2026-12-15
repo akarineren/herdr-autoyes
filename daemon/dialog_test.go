@@ -124,3 +124,36 @@ func TestDialog(t *testing.T) {
 		}
 	}
 }
+
+func TestStray(t *testing.T) {
+	box := func(in string) string {
+		return ` PowerShell command
+ Check ATOS IDs
+
+ Do you want to proceed?
+   1. Yes
+   2. No
+
+  Send or clear your message to answer · ctrl+s to stash
+
+──────────────────────────────────────── 回答要約 ─
+❯ ` + in + `
+────────────────────────────────────────
+  ⏵⏵ accept edits on (shift+tab to cycle)
+`
+	}
+	for in, want := range map[string]int{"1": 1, "11": 2, "": 0, "12": 0, "1 more": 0, "hello": 0} {
+		if got := stray(box(in)); got != want {
+			t.Errorf("input %q: stray = %d, want %d", in, got, want)
+		}
+	}
+	// a past message "1" in the transcript is not the input box
+	old := "❯ 1\n\n● ok\n\n────────────\n❯ \n────────────\n  ? for shortcuts\n"
+	if got := stray(old); got != 0 {
+		t.Errorf("transcript line: stray = %d, want 0", got)
+	}
+	// a focused dialog has no input box
+	if got := stray("────────────\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n esc to cancel\n"); got != 0 {
+		t.Errorf("focused dialog: stray = %d, want 0", got)
+	}
+}

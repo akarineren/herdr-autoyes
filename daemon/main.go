@@ -22,6 +22,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -31,6 +32,7 @@ const (
 	poll     = 250 * time.Millisecond // a dialog must read the same twice this far apart
 	patience = 15 * time.Second       // no recognizable dialog for this long: leave it to you
 	hcLimit  = 15 * time.Second       // per hc call; an unreachable machine must not hang us
+	strayAge = 2 * time.Minute        // a lone "1" in the input box this soon after ours is ours
 	keyLimit = 90 * time.Second       // hc holds keys while a person types (draft_wait, 60 s by default)
 )
 
@@ -60,9 +62,10 @@ type daemon struct {
 	dir string
 
 	mu     sync.Mutex
-	busy   map[string]bool   // address -> being handled
-	done   map[string]judged // address -> the prompt last answered, held or skipped
-	cfgErr string            // last config error logged, to log each once
+	busy   map[string]bool      // address -> being handled
+	done   map[string]judged    // address -> the prompt last answered, held or skipped
+	sent   map[string]time.Time // address -> when we last pressed "1" there
+	cfgErr string               // last config error logged, to log each once
 }
 
 func main() {
@@ -72,7 +75,7 @@ func main() {
 	flag.Parse()
 
 	d := &daemon{hc: findHC(*hcPath, home), dir: *dir,
-		busy: map[string]bool{}, done: map[string]judged{}}
+		busy: map[string]bool{}, done: map[string]judged{}, sent: map[string]time.Time{}}
 	if err := os.MkdirAll(d.dir, 0o755); err != nil {
 		fmt.Fprintln(os.Stderr, "autoyes:", err)
 		os.Exit(1)
@@ -165,7 +168,14 @@ func (d *daemon) handle(addr string, cfg config) {
 		if !d.still(addr, t.StatusMs) {
 			return
 		}
-		dlg, whole := d.dialog(addr, rule)
+		screen, err := d.hcText("read", addr)
+		if err != nil {
+			continue
+		}
+		dlg, whole := dialog(rule, screen)
+		if dlg == "" && d.unstray(at, screen) {
+			continue // the dialog gets its cursor back
+		}
 		if dlg != "" && dlg == last {
 			if d.judged(addr, judged{t.StatusMs, dlg}) {
 				return // ours, still on screen
@@ -198,6 +208,11 @@ func (d *daemon) answer(at where, cfg config, key, msg, dlg string, whole bool, 
 	stop := make(chan struct{})
 	seen := make(chan string, 1)
 	go d.watchHold(at.addr, ms, stop, seen)
+	if key == "1" {
+		d.mu.Lock()
+		d.sent[at.addr] = time.Now()
+		d.mu.Unlock()
+	}
 	_, err := d.hcRun(keyLimit, "keys", at.addr, key)
 	close(stop)
 	held := <-seen
@@ -210,6 +225,12 @@ func (d *daemon) answer(at where, cfg config, key, msg, dlg string, whole bool, 
 		why = fmt.Sprintf("hc held the key %.0fs%s", waited.Seconds(), held)
 	}
 	d.log("approved", at, what, why)
+	if key == "1" {
+		time.Sleep(time.Second)
+		if screen, err := d.hcText("read", at.addr); err == nil {
+			d.unstray(at, screen)
+		}
+	}
 }
 
 // watchHold explains a long wait for the log. It checks every poll whether
@@ -254,12 +275,27 @@ func (d *daemon) prompt(addr string) (terminal, agentRule, bool) {
 	return t, rule, ok && t.Status.State == "blocked" && t.Status.Kind == "permission"
 }
 
-func (d *daemon) dialog(addr string, rule agentRule) (string, bool) {
-	screen, err := d.hcText("read", addr)
-	if err != nil {
-		return "", false
+// unstray deletes "1"s from Claude Code's input box when we pressed "1" in
+// that terminal lately: they are a key hc delivered twice (see stray).
+func (d *daemon) unstray(at where, screen string) bool {
+	d.mu.Lock()
+	recent := time.Since(d.sent[at.addr]) < strayAge
+	d.mu.Unlock()
+	n := stray(screen)
+	if !recent || n == 0 {
+		return false
 	}
-	return dialog(rule, screen)
+	keys := []string{"keys", at.addr}
+	for i := 0; i < n; i++ {
+		keys = append(keys, "backspace")
+	}
+	_, err := d.hcRun(keyLimit, keys...)
+	why := "hc delivered our key twice; deleted the extra"
+	if err != nil {
+		why += ": " + err.Error()
+	}
+	d.log("cleared", at, strings.Repeat("1", n), why)
+	return err == nil
 }
 
 // --- bookkeeping -----------------------------------------------------------
