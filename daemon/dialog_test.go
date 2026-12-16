@@ -137,7 +137,7 @@ func TestStray(t *testing.T) {
   Send or clear your message to answer · ctrl+s to stash
 
 ──────────────────────────────────────── 回答要約 ─
-❯ ` + in + `
+❯` + "\u00a0" + in + `
 ────────────────────────────────────────
   ⏵⏵ accept edits on (shift+tab to cycle)
 `

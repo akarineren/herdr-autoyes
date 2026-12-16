@@ -100,7 +100,7 @@ func fold(s string) string { return strings.TrimSpace(spaces.ReplaceAllString(s,
 
 var (
 	rule  = regexp.MustCompile(`^\s*─{8,}`)
-	input = regexp.MustCompile(`^\s*❯\s?(.*?)\s*$`)
+	input = regexp.MustCompile(`^[\s\x{a0}]*❯[\s\x{a0}]*(.*?)[\s\x{a0}]*$`) // Claude Code puts a no-break space after ❯
 	ones  = regexp.MustCompile(`^1+$`)
 )
 
